@@ -34,6 +34,48 @@ python3 -m hq quota
 
 `hq route` devuelve 0 si puede seguir, 10 si necesita tu decisión y 11 si se detendría.
 
+## Aprobar tareas desde el iPhone
+
+El canal implementado usa SSH desde Termius al Mac. Los avisos y botones de ntfy descritos en la especificación son un flujo previsto aparte. Reserva las operaciones de `policy/sensitive-ops.toml` para aprobarlas en el Mac, como exige la especificación.
+
+### Configuración inicial
+
+1. El Mac debe estar encendido, accesible desde el iPhone y aceptar conexiones SSH con tu usuario. Si usas Tailscale, ambos dispositivos deben estar conectados y la red debe permitir esa conexión.
+2. En Termius, prepara una llave SSH dedicada y copia su **clave pública** al Mac. Desde una copia estable del repositorio, registra esa clave con:
+
+   ```bash
+   python3 -m hq approvals add-phone-key --label iphone --pubkey 'PEGA_AQUÍ_LA_CLAVE_PÚBLICA_COMPLETA'
+   ```
+
+   Este comando añade o sustituye la entrada `saga-hq-iphone` en `~/.ssh/authorized_keys`, conservando las demás. La llave queda restringida a `hq ssh-approve`: permite consultar y decidir peticiones, sin abrir una shell general. La entrada guarda las rutas del repositorio y de Python; si las cambias, vuelve a registrarla.
+3. Guarda en Termius una conexión llamada **Saga HQ** con la dirección del Mac, su puerto SSH, tu usuario y esa llave. Usa una sesión de terminal interactiva, sin comando de inicio personalizado.
+
+La conexión debe usar el mismo usuario y almacén de HQ que creó la petición: por defecto, `~/.saga-hq`. Si ejecutas HQ con `HQ_HOME` personalizado, el proceso SSH también debe recibir ese valor; `add-phone-key` no lo incluye en la orden generada.
+
+### Aprobar o rechazar una petición
+
+1. Cuando `python3 -m hq run PLAN.md` necesita aprobación, muestra el motivo y un identificador de seis caracteres, y se detiene con código 31. `route --dry-run` solo informa de las decisiones; no crea peticiones.
+2. En el iPhone, abre **Termius → Saga HQ**. La sesión muestra las peticiones pendientes con su identificador, tarea, resumen y hash abreviado del plan. Comprueba que corresponden al plan que has revisado.
+3. En el indicador `hq>`, escribe una de estas órdenes, sustituyendo `k7m2xq` por el identificador real:
+
+   | Orden | Resultado |
+   | --- | --- |
+   | `pendientes` | Vuelve a mostrar las peticiones pendientes. |
+   | `aprobar k7m2xq` | Registra la aprobación y confirma con `Aprobada: …`. |
+   | `rechazar k7m2xq` | Registra el rechazo y confirma con `Rechazada: …`. |
+   | `salir` | Cierra la sesión. |
+
+4. Tras aprobar, vuelve a ejecutar **en el Mac**, desde el mismo repositorio y con las mismas opciones, el comando `python3 -m hq run PLAN.md`. La aprobación no reanuda la ejecución automáticamente. HQ comprueba el hash del plan y consume la aprobación una sola vez. Si rechazaste la petición, el siguiente intento se detiene sin ejecutar el plan.
+
+Las peticiones caducan a las **24 horas**. Si una ha caducado, relanza `run` en el Mac para obtener otra; si cambias el plan, revisa y usa la nueva petición que corresponda. Una petición ya decidida desaparece de `pendientes` y no puede aprobarse de nuevo. Si no hay peticiones pendientes, la sesión lo indica y se cierra.
+
+Para consultar las pendientes o verificar la integridad del registro desde el Mac:
+
+```bash
+python3 -m hq approvals list
+python3 -m hq approvals verify
+```
+
 ## Cómo funciona
 
 1. **Plan.** Codex (con la skill `saga-hq`) escribe `PLAN.md`: texto libre y un bloque `hq-plan` en TOML con subtareas, clase, riesgo, archivos y skills. Ver `templates/PLAN.example.md`.
