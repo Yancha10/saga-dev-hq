@@ -72,10 +72,16 @@ def detect(repo: Path) -> dict[str, str]:
 def run_all(names: list[str], wt: Path, definitions: dict[str, str], env: dict, logs: Path,
             timeout: int = 900) -> list[dict]:
     out = []
+    js = any(w in (definitions.get(n) or "") for n in names for w in ("npm ", "pnpm ", "yarn ", "bun ", "npx "))
+    no_deps = js and (wt / "package.json").exists() and not (wt / "node_modules").exists()
     for name in names:
         cmd = definitions.get(name)
         if not cmd:
             out.append({"name": name, "state": "missing", "detail": "no definido en .hq/checks.toml"})
+            continue
+        if no_deps and any(w in cmd for w in ("npm ", "pnpm ", "yarn ", "bun ", "npx ")):
+            out.append({"name": name, "state": "missing",
+                        "detail": "faltan dependencias: instala una vez en el repo (npm/pnpm install)"})
             continue
         r = guard.run(["/bin/sh", "-c", cmd], wt, env, timeout, logs / f"check-{name}.log")
         state = "ok" if r["exit"] == 0 and not r["timed_out"] else "fail"

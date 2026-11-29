@@ -110,3 +110,15 @@ class NotifyTest(unittest.TestCase):
             self.assertEqual(sent[0]["topic"], c["topic"])
             self.assertEqual(len(sent[0]["message"]), 1000)
             self.assertEqual(sent[0]["actions"][0]["url"], "https://github.com/x/pull/1")
+
+
+class NoDepsTest(unittest.TestCase):
+    def test_sin_node_modules_no_falla_queda_pendiente(self):
+        from hq.checks import run_all
+        with tempfile.TemporaryDirectory() as d:
+            wt = Path(d)
+            (wt / "package.json").write_text("{}")
+            res = run_all(["tests", "lint"], wt, {"tests": "npm run --silent test", "lint": "npm run --silent lint"},
+                          {"PATH": "/usr/bin:/bin"}, wt / "logs")
+            self.assertEqual([r["state"] for r in res], ["missing", "missing"])
+            self.assertIn("dependencias", res[0]["detail"])
