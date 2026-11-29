@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import os
 from pathlib import Path
 
@@ -51,5 +52,10 @@ def build_index(dirs: list[Path] | None = None) -> dict:
             name = fm.get("name") or sub.name
             entry = skills.setdefault(name, {"description": fm.get("description", "")[:160], "locations": {}})
             entry["locations"][str(d)] = hashlib.sha256(text.encode()).hexdigest()[:12]
-    divergent = sorted(n for n, e in skills.items() if len(set(e["locations"].values())) > 1)
+            m = re.search(r"^\s*version:\s*['\"]?([\w.\-]+)", text[:text.find("\n---", 3)] if text.startswith("---") else "",
+                          re.M)
+            entry.setdefault("versions", {})[str(d)] = m.group(1) if m else None
+    # Misma versión declarada en todas las copias = variantes por herramienta (p. ej. Codex y Claude), no divergencia.
+    divergent = sorted(n for n, e in skills.items() if len(set(e["locations"].values())) > 1
+                       and not (None not in e["versions"].values() and len(set(e["versions"].values())) == 1))
     return {"skills": skills, "divergent": divergent}

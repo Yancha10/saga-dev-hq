@@ -51,3 +51,16 @@ class PiAdminTest(unittest.TestCase):
             self.assertIn(hashlib.sha256(tok.encode()).hexdigest(), e1)
             self.assertNotIn(tok, pi_admin.tokens_json(e1))
             self.assertEqual(oct((Path(d) / "pi-token-mac").stat().st_mode & 0o777), "0o600")
+
+
+class SkillVariantsTest(unittest.TestCase):
+    def test_variantes_de_la_misma_version_no_son_divergencia(self):
+        from hq.skills import build_index
+        with tempfile.TemporaryDirectory() as d:
+            a = Path(d, "a/imp"); b = Path(d, "b/imp")
+            a.mkdir(parents=True); b.mkdir(parents=True)
+            (a / "SKILL.md").write_text("---\nname: imp\nmetadata:\n  version: 4.10.0\n---\nA")
+            (b / "SKILL.md").write_text("---\nname: imp\nversion: 4.10.0\n---\nB")
+            self.assertEqual(build_index([a.parent, b.parent])["divergent"], [])
+            (b / "SKILL.md").write_text("---\nname: imp\nversion: 4.9.0\n---\nB")
+            self.assertEqual(build_index([a.parent, b.parent])["divergent"], ["imp"])
