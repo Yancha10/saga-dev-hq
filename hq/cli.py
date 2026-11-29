@@ -186,6 +186,8 @@ def cmd_run(a) -> int:
                    wait_minutes=a.wait)
         return r.execute()
     except RunError as e:
+        from . import notify
+        notify.send(hq_home(), "Jarvis se ha parado", str(e)[:600], priority="high", tags=["warning"])
         print(f"Parado: {e}", file=sys.stderr)
         return e.code
     except PlanError as e:
@@ -228,8 +230,27 @@ def cmd_pide(a) -> int:
         return Runner(path, hq_home(), profile=a.profile, push=not a.no_push,
                       policy_dir=Path(a.policy_dir) if a.policy_dir else None, wait_minutes=a.wait).execute()
     except RunError as e:
+        from . import notify
+        notify.send(hq_home(), "Jarvis se ha parado", f"{request[:200]}\n{e}"[:600], priority="high", tags=["warning"])
         print(f"Parado: {e}", file=sys.stderr)
         return e.code
+
+
+def cmd_avisos(a) -> int:
+    from . import notify
+    if a.action == "activar":
+        c = notify.setup(hq_home(), a.url)
+        print("Avisos activados. En el iPhone: app ntfy → + → suscribirse a este tema:\n")
+        print(f"  servidor: {c['url']}\n  tema:     {c['topic']}\n")
+        print("Luego prueba con: jarvis avisos probar")
+    elif a.action == "probar":
+        ok = notify.send(hq_home(), "Jarvis", "Prueba de aviso: si lees esto, funciona.", tags=["wave"])
+        print("Enviado." if ok else "No se pudo enviar (¿avisos sin activar o sin red?).")
+        return 0 if ok else 1
+    else:
+        p = notify.conf_path(hq_home())
+        print("Avisos: " + (f"activos ({json.loads(p.read_text())['url']})" if p.exists() else "desactivados"))
+    return 0
 
 
 def cmd_pi(a) -> int:
@@ -302,6 +323,11 @@ def main(argv: list[str] | None = None) -> int:
     pd.add_argument("--no-push", action="store_true")
     pd.add_argument("--wait", type=float, default=60)
     pd.set_defaults(fn=cmd_pide)
+
+    nv = sub.add_parser("avisos", help="avisos al iPhone por ntfy: activar, probar, estado")
+    nv.add_argument("action", nargs="?", choices=["activar", "probar", "estado"], default="estado")
+    nv.add_argument("--url", default="https://ntfy.sh")
+    nv.set_defaults(fn=cmd_avisos)
 
     pp = sub.add_parser("pi", help="preparar la Raspberry Pi: llave SSH y token de la cola")
     pp.add_argument("action", choices=["ssh-key", "token"])

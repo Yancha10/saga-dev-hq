@@ -85,3 +85,28 @@ class DetectChecksTest(unittest.TestCase):
             (r / "tests").mkdir()
             (r / "pyproject.toml").write_text("[tool.ruff]\nline-length = 100\n")
             self.assertEqual(detect(r), {"tests": "python3 -B -m unittest discover -s tests -q", "lint": "ruff check ."})
+
+
+class NotifyTest(unittest.TestCase):
+    def test_sin_configurar_no_avisa_y_configurado_envia_lo_minimo(self):
+        from hq import notify
+        sent = []
+
+        class R:
+            status = 200
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+
+        def opener(req, timeout):
+            sent.append(json.loads(req.data))
+            return R()
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            self.assertFalse(notify.send(home, "t", "m", opener=opener))
+            c = notify.setup(home)
+            self.assertEqual(notify.setup(home), c)  # idempotente
+            self.assertGreaterEqual(len(c["topic"]), 20)
+            self.assertTrue(notify.send(home, "Jarvis", "x" * 5000, click="https://github.com/x/pull/1", opener=opener))
+            self.assertEqual(sent[0]["topic"], c["topic"])
+            self.assertEqual(len(sent[0]["message"]), 1000)
+            self.assertEqual(sent[0]["actions"][0]["url"], "https://github.com/x/pull/1")
