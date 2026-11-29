@@ -222,6 +222,43 @@ class RunTest(unittest.TestCase):
         self.assertLess(len(pk), pack.DEFAULT_CAP + 200)
 
 
+FAKE_GEMINI = textwrap.dedent(r'''
+    #!{py}
+    import sys, json, pathlib
+    assert "--approval-mode" in sys.argv and sys.argv[sys.argv.index("--approval-mode") + 1] == "plan"
+    (pathlib.Path(__file__).parent / "gemini_called").write_text("1")
+    print(json.dumps({{"response": "# Conclusión\nUsa SQLite.\n\n## Fuentes\n- https://sqlite.org"}}))
+''')
+
+
+class GeminiRunTest(RunTest):
+    def setUp(self):
+        super().setUp()
+        _exe(self.bin / "gemini", FAKE_GEMINI)
+        g = Path(self.env["HOME"]) / ".gemini"
+        g.mkdir()
+        (g / "oauth_creds.json").write_text("{}")
+
+    def test_investigacion_con_gemini(self):
+        self.quota_ok()
+        r = self.runner(sub("s1", "research", "low", files=("docs/eleccion-bd.md",)), profile="eco")
+        self.assertEqual(r.execute(), EXIT_OK, "\n".join(self.out))
+        self.assertTrue((self.bin / "gemini_called").exists())
+        self.assertFalse((self.bin / "count").exists(), "Codex no debe intervenir")
+        log = subprocess.run(["git", "-C", str(r.wt), "show", "--stat", "HEAD"], capture_output=True, text=True).stdout
+        self.assertIn("docs/eleccion-bd.md", log)
+
+    def test_gemini_con_clave_de_api_no_se_usa(self):
+        self.quota_ok()
+        (Path(self.env["HOME"]) / ".gemini/settings.json").write_text(
+            json.dumps({"security": {"auth": {"selectedType": "gemini-api-key"}}}))
+        (self.repo / ".hq/checks.toml").write_text("[checks]\n")
+        r = self.runner(sub("s1", "research", "low", files=("src/a.py",)), profile="eco")
+        r.execute()
+        self.assertFalse((self.bin / "gemini_called").exists())
+        self.assertTrue(any("solo la usa con tu sesión de Google" in o for o in self.out))
+
+
 class ReviewParseTest(unittest.TestCase):
     def test_ignora_avisos_antes_del_json(self):
         from hq import review

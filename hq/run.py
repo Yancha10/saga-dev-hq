@@ -231,6 +231,24 @@ class Runner:
                                          files=", ".join(st_plan["files"]) or "(sin declarar)",
                                          skills=", ".join(st_route["skills"]) or "ninguna", extra=extra)
             impl = st_route["implementer"]
+            if st_plan["class"] == "research" and attempt == 1:
+                from . import gemini
+                ok, exe = gemini.available(Path(self.base_env.get("HOME", Path.home())), self.base_env)
+                if ok:
+                    self.say(f"[{st_plan['id']}] Gemini investigando…")
+                    g = gemini.run(exe, self.plan["goal"], st_plan, self.wt, self.agent_env(),
+                                   logs / "gemini.jsonl", timeout=self.timeout)
+                    self.event("gemini", subtask=st_plan["id"], ok=g["ok"], detail=g.get("detail", g.get("file")))
+                    if g["ok"]:
+                        files = self.changed_files()
+                        res = checks_mod.run_all(st_route["checks"], self.wt, definitions, self.agent_env(), logs)
+                        result.update(state="ok" if not checks_mod.failed(res) else "failed", checks=res,
+                                      files=files, agent="gemini")
+                        if result["state"] == "ok":
+                            return result
+                    self.say(f"[{st_plan['id']}] Gemini no pudo ({g.get('detail', 'checks')}); sigue Codex")
+                else:
+                    self.say(f"[{st_plan['id']}] {exe}; investiga Codex")
             cmd = [self.codex, "exec", "-C", str(self.wt), "-s", "workspace-write", "--json",
                    "-c", "approval_policy=\"never\"", "-c", f"model_reasoning_effort=\"{impl['effort']}\""]
             if impl.get("model"):
@@ -324,7 +342,7 @@ class Runner:
             for res in results:
                 st = next(s for s in self.route["subtasks"] if s["id"] == res["id"])
                 w.writerow([self.plan["plan_hash"][7:19], _now(), self.route["profile"], res["id"], st["class"],
-                            st["risk"], "codex", st["implementer"].get("model") or "defecto",
+                            st["risk"], res.get("agent", "codex"), st["implementer"].get("model") or "defecto",
                             st["implementer"]["effort"], res["attempts"],
                             all(c["state"] != "fail" for c in res.get("checks", [])),
                             len((res.get("review") or {}).get("findings", [])), round(minutes, 1),
