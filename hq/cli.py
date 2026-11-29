@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import os
 import sys
@@ -28,6 +29,21 @@ def cmd_doctor(a) -> int:
     checks = doctor.run()
     print(json.dumps(checks, ensure_ascii=False, indent=2) if a.json else doctor.render(checks))
     return 1 if any(c["state"] == "fail" for c in checks) else 0
+
+
+def cmd_informe(a) -> int:
+    from . import informe
+    now = quota.parse_ts(a.now) if a.now is not None else None
+    if a.now is not None and now is None:
+        print("No se pudo generar el informe: --now debe ser una fecha ISO válida.", file=sys.stderr)
+        return 2
+    try:
+        text = informe.generate(hq_home() / "metrics/runs.csv", now=now)
+    except (OSError, ValueError, csv.Error) as e:
+        print(f"No se pudo generar el informe: {e}", file=sys.stderr)
+        return 2
+    sys.stdout.write(text)
+    return 0
 
 
 def cmd_plan_check(a) -> int:
@@ -342,6 +358,10 @@ def main(argv: list[str] | None = None) -> int:
     d = sub.add_parser("doctor", help="diagnóstico de solo lectura")
     d.add_argument("--json", action="store_true")
     d.set_defaults(fn=cmd_doctor)
+
+    inf = sub.add_parser("informe", help="resumen en Markdown de los últimos siete días de runs.csv")
+    inf.add_argument("--now", default=None, help="fin del periodo en formato ISO; sin zona se interpreta en UTC")
+    inf.set_defaults(fn=cmd_informe)
 
     p = sub.add_parser("plan-check", help="valida PLAN.md y escribe plan.json")
     p.add_argument("plan")
