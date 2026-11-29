@@ -319,6 +319,20 @@ def cmd_cola(a) -> int:
     return 0
 
 
+def cmd_gemini(a) -> int:
+    from . import gemini
+    question = " ".join(a.pregunta).strip()
+    if not question:
+        print("Uso: jarvis gemini \"pregunta\" [--repo carpeta]")
+        return 2
+    cwd = Path(a.repo).expanduser() if a.repo else Path.cwd()
+    ok, text = gemini.ask(question, cwd, dict(os.environ), hq_home())
+    print(text)
+    env = dict(os.environ)
+    print(f"\n(Gemini hoy: {gemini.used_today(Path.home(), env)}/{gemini._limit(env)} consultas)")
+    return 0 if ok else 15
+
+
 def cmd_estado(a) -> int:
     from .estado import text
     print(text(hq_home(), a.n))
@@ -417,6 +431,10 @@ def main(argv: list[str] | None = None) -> int:
     pd.add_argument("--wait", type=float, default=60)
     pd.set_defaults(fn=cmd_pide)
 
+    gm = sub.add_parser("gemini", help="pregunta suelta a Gemini (Antigravity, solo lectura, con tope diario)")
+    gm.add_argument("pregunta", nargs="*")
+    gm.add_argument("--repo", help="carpeta del proyecto que puede leer")
+    gm.set_defaults(fn=cmd_gemini)
     es = sub.add_parser("estado", help="últimas tareas de Jarvis, su resultado y su PR")
     es.add_argument("-n", type=int, default=8)
     es.set_defaults(fn=cmd_estado)
