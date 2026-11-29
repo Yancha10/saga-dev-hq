@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Jarvis en el Mac: cada 5 min pregunta a la Pi si hay trabajo (pull, nunca push).
+     Instalar cuando la Pi esté lista:
+       cp pi/launchd/com.saga.jarvis-agentd.plist ~/Library/LaunchAgents/
+       launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.saga.jarvis-agentd.plist
+     Quitar: launchctl bootout gui/$(id -u)/com.saga.jarvis-agentd && rm ~/Library/LaunchAgents/com.saga.jarvis-agentd.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.saga.jarvis-agentd</string>
+  <key>ProgramArguments</key>
+  <array><string>/opt/homebrew/bin/jarvis</string><string>cola</string><string>recoger</string></array>
+  <key>StartInterval</key><integer>300</integer>
+  <key>RunAtLoad</key><false/>
+  <key>StandardOutPath</key><string>/tmp/jarvis-agentd.log</string>
+  <key>StandardErrorPath</key><string>/tmp/jarvis-agentd.log</string>
+  <key>EnvironmentVariables</key>
+  <dict><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string></dict>
+</dict>
+</plist>

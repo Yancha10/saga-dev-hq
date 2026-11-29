@@ -49,7 +49,14 @@ url = "https://danioterophoto.com"
 links = true
 ```
 
-## 4. Comprobar (criterios de P0)
+## 4. El Mac recoge trabajo
+
+- `~/.saga-hq/pi.json` en el Mac: `{"url": "https://jarvis-pi.<tailnet>.ts.net/q", "repos": {"Yancha10/saga-dev-hq": "/Users/…/saga-dev-hq"}}`
+- Encolar (firma con Touch ID): `jarvis cola encolar .hq/plans/<plan>.md --profile eco`
+- Recoger a mano: `jarvis cola recoger`. O automático cada 5 min con `pi/launchd/com.saga.jarvis-agentd.plist`.
+- La clave pública de firma de la cola es la misma llave Touch ID: copia `~/.saga-hq/allowed_signers` a la Pi.
+
+## 5. Comprobar (criterios de P0)
 
 ```bash
 cd /srv/hq/app && sudo python3 -m pi.doctor

@@ -101,6 +101,7 @@ class RunTest(unittest.TestCase):
 
     def test_tarea_pequena_de_punta_a_punta(self):
         self.quota_ok()
+        (self.repo / "node_modules/x").mkdir(parents=True)  # dependencias instaladas, sin versionar
         r = self.runner(sub("s1", "logic", "low", files=("src/a.py",)))
         code = r.execute()
         self.assertEqual(code, EXIT_OK, "\n".join(self.out))
@@ -109,6 +110,9 @@ class RunTest(unittest.TestCase):
         main = subprocess.run(["git", "-C", str(self.repo), "log", "--oneline", "main"], capture_output=True, text=True).stdout
         self.assertEqual(len(main.splitlines()), 1, "main no debe cambiar")
         self.assertTrue(r.branch.startswith("hq/sumar-bien-"))
+        self.assertTrue((r.wt / "node_modules").is_symlink())
+        tracked = subprocess.run(["git", "-C", str(r.wt), "ls-files"], capture_output=True, text=True).stdout
+        self.assertNotIn("node_modules", tracked)
         env = json.loads((self.bin / "env.json").read_text())
         self.assertNotIn("MI_TOKEN_PRIVADO", env); self.assertNotIn("SSH_AUTH_SOCK", env)
         self.assertTrue((self.home / "metrics/runs.csv").exists())

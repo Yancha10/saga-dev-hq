@@ -97,6 +97,10 @@ class Runner:
             with open(self.run_dir / "events.jsonl", "a", encoding="utf-8") as f:
                 f.write(json.dumps(e, ensure_ascii=False) + "\n")
 
+    def notify(self, title: str, message: str, **kw):
+        from . import notify
+        notify.send(self.home, title, message, **kw)
+
     def agent_env(self) -> dict:
         return envsafe.clean_env(self.base_env, {"HQ_RUN": "1", "GIT_TERMINAL_PROMPT": "0"})
 
@@ -148,6 +152,8 @@ class Runner:
         req = store.request(slug(self.plan["goal"]), h, summary[:200])
         state_file.write_text(json.dumps({"id": req["id"]}))
         self.event("approval_requested", id=req["id"], summary=summary)
+        self.notify("Jarvis necesita tu aprobación", f"{self.plan['goal']}\n{summary}\nTermius → Jarvis → aprobar",
+                    priority="high", tags=["key"])
         return req["id"]
 
     def wait_for(self, pid: str) -> str | None:
@@ -178,6 +184,15 @@ class Runner:
         self.base_branch = _git(self.repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
         self.wt.parent.mkdir(parents=True, exist_ok=True)
         _git(self.repo, "worktree", "add", "-b", self.branch, str(self.wt), self.base)
+        # Dependencias ya instaladas: se comparten con el worktree (enlace), no se reinstalan ni se versionan.
+        for dep in ("node_modules", ".venv", "venv"):
+            if (self.repo / dep).is_dir() and not (self.wt / dep).exists():
+                (self.wt / dep).symlink_to(self.repo / dep, target_is_directory=True)
+                exclude = Path(_git(self.wt, "rev-parse", "--git-path", "info/exclude").strip())
+                exclude = exclude if exclude.is_absolute() else self.wt / exclude
+                exclude.parent.mkdir(parents=True, exist_ok=True)
+                with open(exclude, "a", encoding="utf-8") as f:
+                    f.write(f"\n/{dep}\n")
         self.event("worktree", branch=self.branch, base=self.base)
         return self.wt
 
@@ -350,6 +365,12 @@ class Runner:
         url = self.publish(summary) if any(r["state"] == "ok" for r in results) else None
         self.metrics(results, minutes, outcome)
         self.event("done", outcome=outcome, pr=url)
+        if outcome == "listo":
+            self.notify("Jarvis: tarea lista", f"{self.plan['goal']}\nRevisa y fusiona la PR.", click=url,
+                        tags=["white_check_mark"])
+        else:
+            self.notify("Jarvis se ha parado", f"{self.plan['goal']}\nMotivo: {outcome}", priority="high", click=url,
+                        tags=["warning"])
         self.say(f"\n{summary}" + (f"\nPR en borrador: {url}" if url else ""))
         return code
 

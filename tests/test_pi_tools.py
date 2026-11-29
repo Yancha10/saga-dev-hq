@@ -64,3 +64,61 @@ class SkillVariantsTest(unittest.TestCase):
             self.assertEqual(build_index([a.parent, b.parent])["divergent"], [])
             (b / "SKILL.md").write_text("---\nname: imp\nversion: 4.9.0\n---\nB")
             self.assertEqual(build_index([a.parent, b.parent])["divergent"], ["imp"])
+
+
+class DetectChecksTest(unittest.TestCase):
+    def test_node_con_pnpm_y_typescript(self):
+        from hq.checks import detect
+        with tempfile.TemporaryDirectory() as d:
+            r = Path(d)
+            (r / "package.json").write_text(json.dumps({"scripts": {"test": "vitest run", "lint": "eslint ."}}))
+            (r / "pnpm-lock.yaml").write_text("")
+            (r / "tsconfig.json").write_text("{}")
+            self.assertEqual(detect(r), {"tests": "pnpm run --silent test", "lint": "pnpm run --silent lint",
+                                         "types": "npx --no-install tsc --noEmit"})
+
+    def test_npm_sin_tests_reales_y_python(self):
+        from hq.checks import detect
+        with tempfile.TemporaryDirectory() as d:
+            r = Path(d)
+            (r / "package.json").write_text(json.dumps({"scripts": {"test": "echo \"Error: no test specified\""}}))
+            (r / "tests").mkdir()
+            (r / "pyproject.toml").write_text("[tool.ruff]\nline-length = 100\n")
+            self.assertEqual(detect(r), {"tests": "python3 -B -m unittest discover -s tests -q", "lint": "ruff check ."})
+
+
+class NotifyTest(unittest.TestCase):
+    def test_sin_configurar_no_avisa_y_configurado_envia_lo_minimo(self):
+        from hq import notify
+        sent = []
+
+        class R:
+            status = 200
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+
+        def opener(req, timeout):
+            sent.append(json.loads(req.data))
+            return R()
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            self.assertFalse(notify.send(home, "t", "m", opener=opener))
+            c = notify.setup(home)
+            self.assertEqual(notify.setup(home), c)  # idempotente
+            self.assertGreaterEqual(len(c["topic"]), 20)
+            self.assertTrue(notify.send(home, "Jarvis", "x" * 5000, click="https://github.com/x/pull/1", opener=opener))
+            self.assertEqual(sent[0]["topic"], c["topic"])
+            self.assertEqual(len(sent[0]["message"]), 1000)
+            self.assertEqual(sent[0]["actions"][0]["url"], "https://github.com/x/pull/1")
+
+
+class NoDepsTest(unittest.TestCase):
+    def test_sin_node_modules_no_falla_queda_pendiente(self):
+        from hq.checks import run_all
+        with tempfile.TemporaryDirectory() as d:
+            wt = Path(d)
+            (wt / "package.json").write_text("{}")
+            res = run_all(["tests", "lint"], wt, {"tests": "npm run --silent test", "lint": "npm run --silent lint"},
+                          {"PATH": "/usr/bin:/bin"}, wt / "logs")
+            self.assertEqual([r["state"] for r in res], ["missing", "missing"])
+            self.assertIn("dependencias", res[0]["detail"])

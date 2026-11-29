@@ -142,3 +142,29 @@ class RealSignatureTest(unittest.TestCase):
             sig = signing.sign("hola", key)
             self.assertTrue(signing.verify("hola", sig, allowed, "dani"))
             self.assertFalse(signing.verify("adiós", sig, allowed, "dani"))
+
+
+class EstadoTest(unittest.TestCase):
+    def test_estado_lista_tareas_y_sale_en_termius(self):
+        import json as j
+        from hq import estado
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            run = home / "runs/abc"; run.mkdir(parents=True)
+            (run / "plan.json").write_text(j.dumps({"goal": "Modo oscuro"}))
+            (run / "events.jsonl").write_text(j.dumps({"kind": "done", "outcome": "listo",
+                                                       "pr": "https://github.com/x/pull/9"}) + "\n")
+            run2 = home / "runs/def"; run2.mkdir()
+            (run2 / "plan.json").write_text(j.dumps({"goal": "Migrar BD"}))
+            (run2 / "approval.json").write_text("{}")
+            t = estado.text(home)
+            self.assertIn("Modo oscuro", t)
+            self.assertIn("pull/9", t)
+            self.assertIn("esperando tu aprobación", t)
+            store = ap.Store(home / "state/approvals")
+            code, out = ap.ssh_command(store, "iphone", "estado", T0)
+            self.assertEqual(code, 0)
+            self.assertIn("Modo oscuro", out)
+            lines = []
+            ap.interactive(store, "iphone", read=lambda _p: "salir", write=lines.append)
+            self.assertIn("Modo oscuro", "\n".join(lines))

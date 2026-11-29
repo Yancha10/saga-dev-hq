@@ -14,7 +14,7 @@ La especificación normativa es [`docs/hq-spec.md`](docs/hq-spec.md). Si algo de
 | `jarvis run`: rama `hq/*`, Codex, checks, revisión de Claude, PR en borrador | Hecho |
 | Aprobaciones desde el iPhone (SSH + Face ID) y en el Mac (Touch ID), registro encadenado | Hecho |
 | Protección de `main` en GitHub | Hecho |
-| Pedir tareas en lenguaje natural (Codex escribe el `PLAN.md`) | Pendiente |
+| Pedir tareas en lenguaje natural (`jarvis pide`) | Hecho |
 | Raspberry Pi P0: cola firmada, avisos, auditorías (`pi/`) | Preparado, falta el hardware |
 | Laboratorio visual y banco de pruebas (P1–P2) | Pendiente |
 
@@ -30,6 +30,7 @@ python3 -m hq plan-check templates/PLAN.example.md
 python3 -m hq route templates/PLAN.example.md --dry-run
 python3 -m hq route PLAN.md --dry-run --profile eco --json
 python3 -m hq quota
+python3 -m hq informe
 ```
 
 `hq route` devuelve 0 si puede seguir, 10 si necesita tu decisión y 11 si se detendría.
@@ -40,16 +41,33 @@ python3 -m hq quota
 
 | Orden | Qué hace |
 | --- | --- |
+| `jarvis pide "añade modo oscuro"` | Pide en lenguaje natural: Codex escribe el plan (en solo lectura), Jarvis lo valida y lo ejecuta. `--solo-plan` para revisarlo antes. |
 | `jarvis run PLAN.md` | Ejecuta el plan: rama `hq/*`, Codex, checks, revisión de Claude, PR en borrador. Si necesita aprobación, espera hasta 60 min (`--wait`) y sigue solo cuando apruebas. |
 | `jarvis route PLAN.md --dry-run` | Explica qué haría, sin lanzar nada ni gastar cuota. |
 | `jarvis quota [refresh]` | Estado de las cuotas de Codex y Claude. |
+| `jarvis informe` | Resume los últimos siete días de `metrics/runs.csv` en Markdown y español. |
 | `jarvis approvals [list|aprobar <id>|rechazar <id>|verify]` | Aprobaciones. En el Mac, `aprobar` firma con Touch ID. |
+| `jarvis avisos activar` / `probar` | Avisos al iPhone por ntfy (aprobación pendiente, tarea lista, parada). |
+| `jarvis informe` | Resumen en Markdown de los últimos siete días. |
+| `jarvis cola encolar|enviar|recoger` | Cola de la Raspberry Pi (encolar firma con Touch ID). |
 | `jarvis pi ssh-key` / `jarvis pi token` | Preparar la Raspberry Pi (ver `pi/README.md`). |
 | `jarvis doctor` | Diagnóstico de solo lectura. |
 
 Desde el iPhone: Termius → **Jarvis** (Face ID) → `aprobar` si solo hay una petición, o `aprobar <id>`.
 
 Códigos de salida de `jarvis run`: 0 listo · 11 se detiene · 20 timeout · 21 bucle · 22 facturación · 30 checks fallan · 31 aprobación pendiente · 33 la revisión pide cambios.
+
+### Informe semanal
+
+`jarvis informe` lee `$HQ_HOME/metrics/runs.csv` (por defecto, `~/.saga-hq/metrics/runs.csv`) y escribe el informe en la salida estándar, sin modificar el registro ni lanzar agentes. Incluye las subtareas registradas desde hace siete días hasta el instante actual, con ambos extremos incluidos y fechas en UTC. Los minutos se muestran por ejecución y no se suman, porque se repiten por subtarea.
+
+```bash
+jarvis informe
+jarvis informe > informe-semanal.md
+jarvis informe --now 2026-11-29T10:05:00Z
+```
+
+`--now` fija el final del periodo para reproducir un informe; una fecha sin zona se interpreta en UTC. También funciona con `python3 -m hq informe` y `hq informe`. Si el CSV falta, está vacío o no contiene registros en el periodo, devuelve un informe sin datos con código 0. Los errores de lectura, CSV o fecha se explican en la salida de error y devuelven código 2.
 
 ## Aprobar tareas desde el iPhone
 

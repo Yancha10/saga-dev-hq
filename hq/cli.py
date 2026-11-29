@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import os
 import sys
@@ -28,6 +29,21 @@ def cmd_doctor(a) -> int:
     checks = doctor.run()
     print(json.dumps(checks, ensure_ascii=False, indent=2) if a.json else doctor.render(checks))
     return 1 if any(c["state"] == "fail" for c in checks) else 0
+
+
+def cmd_informe(a) -> int:
+    from . import informe
+    now = quota.parse_ts(a.now) if a.now is not None else None
+    if a.now is not None and now is None:
+        print("No se pudo generar el informe: --now debe ser una fecha ISO válida.", file=sys.stderr)
+        return 2
+    try:
+        text = informe.generate(hq_home() / "metrics/runs.csv", now=now)
+    except (OSError, ValueError, csv.Error) as e:
+        print(f"No se pudo generar el informe: {e}", file=sys.stderr)
+        return 2
+    sys.stdout.write(text)
+    return 0
 
 
 def cmd_plan_check(a) -> int:
@@ -166,9 +182,9 @@ def cmd_approvals(a) -> int:
         elif a.action == "add-phone-key":
             pub = sys.stdin.read() if a.pubkey in (None, "-") else a.pubkey
             repo = Path(__file__).resolve().parent.parent
-            line = ap.authorized_line(pub, a.label, sys.executable, repo)
+            line = ap.authorized_line(pub, a.label, sys.executable, repo, mode="voz" if a.voz else "approve")
             how = ap.install_key(Path.home() / ".ssh/authorized_keys", line)
-            print(f"Llave '{a.label}' {how}; solo puede ejecutar hq ssh-approve")
+            print(f"Llave '{a.label}' {how}; solo puede ejecutar " + ("hq voz" if a.voz else "hq ssh-approve"))
         else:
             _, text = ap.ssh_command(store, "local", "pendientes")
             print(text)
@@ -186,11 +202,134 @@ def cmd_run(a) -> int:
                    wait_minutes=a.wait)
         return r.execute()
     except RunError as e:
+        from . import notify
+        notify.send(hq_home(), "Jarvis se ha parado", str(e)[:600], priority="high", tags=["warning"])
         print(f"Parado: {e}", file=sys.stderr)
         return e.code
     except PlanError as e:
         print("PLAN inválido:", *(f"  - {x}" for x in e.errors), sep="\n", file=sys.stderr)
         return 2
+
+
+def cmd_pide(a) -> int:
+    from . import planner
+    from .run import Runner, RunError
+    repo = Path(a.repo or ".").resolve()
+    pol = policy.load(a.policy_dir)
+    idx = build_index()
+    request = " ".join(a.peticion).strip()
+    if not request:
+        print("Dime qué quieres: jarvis pide \"añade modo oscuro a la app\"", file=sys.stderr)
+        return 2
+    print(f"Jarvis: planificando en {repo.name}…")
+    try:
+        path, plan = planner.make_plan(request, repo, pol, sorted(idx["skills"]), profile=a.profile,
+                                       log_dir=hq_home() / "planner")
+    except planner.PlannerError as e:
+        print(f"No he podido planificar: {e}", file=sys.stderr)
+        return 12
+    print(f"Plan guardado en {path.relative_to(repo)}\n")
+    for st in plan["subtasks"]:
+        print(f"  [{st['id']}] {st['title']} — {st['class']}, riesgo {st['risk']}"
+              + (f" ({'; '.join(st['risk_reasons'])})" if st["risk_reasons"] else ""))
+    if plan.get("questions") and not a.sin_dudas:
+        print("\nAntes de seguir necesito que me aclares:")
+        for q in plan["questions"]:
+            print(f"  - {q}")
+        print(f"\nEdita el plan o repite la petición con más detalle. Para lanzarlo tal cual: jarvis run {path}")
+        return 13
+    if a.solo_plan:
+        print(f"\nPara ejecutarlo: jarvis run {path}")
+        return 0
+    print()
+    try:
+        return Runner(path, hq_home(), profile=a.profile, push=not a.no_push,
+                      policy_dir=Path(a.policy_dir) if a.policy_dir else None, wait_minutes=a.wait).execute()
+    except RunError as e:
+        from . import notify
+        notify.send(hq_home(), "Jarvis se ha parado", f"{request[:200]}\n{e}"[:600], priority="high", tags=["warning"])
+        print(f"Parado: {e}", file=sys.stderr)
+        return e.code
+
+
+def cmd_avisos(a) -> int:
+    from . import notify
+    if a.action == "activar":
+        c = notify.setup(hq_home(), a.url)
+        print("Avisos activados. En el iPhone: app ntfy → + → suscribirse a este tema:\n")
+        print(f"  servidor: {c['url']}\n  tema:     {c['topic']}\n")
+        print("Luego prueba con: jarvis avisos probar")
+    elif a.action == "probar":
+        ok = notify.send(hq_home(), "Jarvis", "Prueba de aviso: si lees esto, funciona.", tags=["wave"])
+        print("Enviado." if ok else "No se pudo enviar (¿avisos sin activar o sin red?).")
+        return 0 if ok else 1
+    else:
+        p = notify.conf_path(hq_home())
+        print("Avisos: " + (f"activos ({json.loads(p.read_text())['url']})" if p.exists() else "desactivados"))
+    return 0
+
+
+def cmd_cola(a) -> int:
+    from . import cola, signing
+    from .run import Runner, RunError
+    allowed = hq_home() / "allowed_signers"
+    ident = allowed.read_text().split()[0] if allowed.exists() else ""
+    key = signing.default_key(hq_home())
+    c = cola.Client(hq_home(),
+                    signer=(lambda t: signing.sign(t, key, cola.NAMESPACE)) if key else None,
+                    verifier=lambda t, sg: bool(ident) and signing.verify(t, sg, allowed, ident, cola.NAMESPACE))
+    try:
+        if a.action == "encolar":
+            if not a.plan:
+                print("Uso: jarvis cola encolar PLAN.md", file=sys.stderr)
+                return 2
+            plan = check_file(Path(a.plan), policy.load(a.policy_dir))
+            repo = Path(a.plan).resolve().parent
+            while not (repo / ".git").exists() and repo != repo.parent:
+                repo = repo.parent
+            task = c.build(plan, repo, a.profile)
+            print("Pon el dedo para firmar la tarea…")
+            print(f"{task['task_id']}: {c.enqueue(task)}")
+        elif a.action == "enviar":
+            print(c.flush() or "Bandeja de salida vacía.")
+        else:
+            got = c.take()
+            if not got:
+                print("No hay tareas en la cola.")
+                return 0
+            print(f"Recogida {got['task']['task_id']} (intento {got['attempt']})")
+            try:
+                code = Runner(got["plan_path"], hq_home(), profile=got["task"]["profile"], wait_minutes=0).execute()
+            except RunError as e:
+                code = e.code
+            print(f"Resultado enviado: {c.finish(got['task']['task_id'], got['attempt'], code, f'exit {code}')}")
+            return code
+    except (cola.ColaError, signing.SignError, PlanError) as e:
+        print(f"Cola: {e}", file=sys.stderr)
+        return 14
+    return 0
+
+
+def cmd_estado(a) -> int:
+    from .estado import text
+    print(text(hq_home(), a.n))
+    pend = _approvals_store().list_pending()
+    if pend:
+        print(f"\n{len(pend)} pendiente(s) de tu aprobación: jarvis approvals list")
+    return 0
+
+
+def cmd_voz(a) -> int:
+    from .voz import handle, read_input
+    text = os.environ.get("SSH_ORIGINAL_COMMAND") or " ".join(a.texto)
+    source = "comando"
+    if not text.strip() and not sys.stdin.isatty():
+        text, source = read_input(sys.stdin), "stdin"
+    log = hq_home() / "voz" / "ultima-entrada.txt"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text(f"{source}: {text[:300]!r}\n", encoding="utf-8")
+    print(handle(text, hq_home()))
+    return 0
 
 
 def cmd_pi(a) -> int:
@@ -219,6 +358,10 @@ def main(argv: list[str] | None = None) -> int:
     d = sub.add_parser("doctor", help="diagnóstico de solo lectura")
     d.add_argument("--json", action="store_true")
     d.set_defaults(fn=cmd_doctor)
+
+    inf = sub.add_parser("informe", help="resumen en Markdown de los últimos siete días de runs.csv")
+    inf.add_argument("--now", default=None, help="fin del periodo en formato ISO; sin zona se interpreta en UTC")
+    inf.set_defaults(fn=cmd_informe)
 
     p = sub.add_parser("plan-check", help="valida PLAN.md y escribe plan.json")
     p.add_argument("plan")
@@ -254,6 +397,35 @@ def main(argv: list[str] | None = None) -> int:
                     help="minutos que Jarvis espera tu aprobación desde el iPhone antes de rendirse (0 = no esperar)")
     rn.set_defaults(fn=cmd_run)
 
+    pd = sub.add_parser("pide", help="pide algo en lenguaje natural: Jarvis planifica y lo ejecuta")
+    pd.add_argument("peticion", nargs="+", help='lo que quieres, entre comillas')
+    pd.add_argument("--repo", help="repositorio (por defecto, la carpeta actual)")
+    pd.add_argument("--profile", choices=["eco", "auto", "turbo", "premium"])
+    pd.add_argument("--solo-plan", action="store_true", help="solo escribe el plan, no lo ejecuta")
+    pd.add_argument("--sin-dudas", action="store_true", help="ejecuta aunque Codex tenga dudas abiertas")
+    pd.add_argument("--no-push", action="store_true")
+    pd.add_argument("--wait", type=float, default=60)
+    pd.set_defaults(fn=cmd_pide)
+
+    es = sub.add_parser("estado", help="últimas tareas de Jarvis, su resultado y su PR")
+    es.add_argument("-n", type=int, default=8)
+    es.set_defaults(fn=cmd_estado)
+
+    vz = sub.add_parser("voz", help="(Siri) responde a una frase dictada: estado, pendientes o una petición")
+    vz.add_argument("texto", nargs="*")
+    vz.set_defaults(fn=cmd_voz)
+
+    nv = sub.add_parser("avisos", help="avisos al iPhone por ntfy: activar, probar, estado")
+    nv.add_argument("action", nargs="?", choices=["activar", "probar", "estado"], default="estado")
+    nv.add_argument("--url", default="https://ntfy.sh")
+    nv.set_defaults(fn=cmd_avisos)
+
+    cq = sub.add_parser("cola", help="cola de la Pi: encolar (firma con Touch ID), enviar, recoger")
+    cq.add_argument("action", choices=["encolar", "enviar", "recoger"])
+    cq.add_argument("plan", nargs="?")
+    cq.add_argument("--profile", default="eco", choices=["eco", "auto", "turbo", "premium"])
+    cq.set_defaults(fn=cmd_cola)
+
     pp = sub.add_parser("pi", help="preparar la Raspberry Pi: llave SSH y token de la cola")
     pp.add_argument("action", choices=["ssh-key", "token"])
     pp.add_argument("device", nargs="?", default="mac")
@@ -271,6 +443,7 @@ def main(argv: list[str] | None = None) -> int:
     av.add_argument("--summary")
     av.add_argument("--pubkey", help="llave pública; '-' o vacío para leerla de stdin")
     av.add_argument("--label", default="iphone")
+    av.add_argument("--voz", action="store_true", help="la llave solo podrá usar Jarvis por voz (Siri)")
     av.set_defaults(fn=cmd_approvals)
 
     a = ap.parse_args(argv)
