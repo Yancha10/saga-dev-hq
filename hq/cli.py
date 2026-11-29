@@ -253,6 +253,47 @@ def cmd_avisos(a) -> int:
     return 0
 
 
+def cmd_cola(a) -> int:
+    from . import cola, signing
+    from .run import Runner, RunError
+    allowed = hq_home() / "allowed_signers"
+    ident = allowed.read_text().split()[0] if allowed.exists() else ""
+    key = signing.default_key(hq_home())
+    c = cola.Client(hq_home(),
+                    signer=(lambda t: signing.sign(t, key, cola.NAMESPACE)) if key else None,
+                    verifier=lambda t, sg: bool(ident) and signing.verify(t, sg, allowed, ident, cola.NAMESPACE))
+    try:
+        if a.action == "encolar":
+            if not a.plan:
+                print("Uso: jarvis cola encolar PLAN.md", file=sys.stderr)
+                return 2
+            plan = check_file(Path(a.plan), policy.load(a.policy_dir))
+            repo = Path(a.plan).resolve().parent
+            while not (repo / ".git").exists() and repo != repo.parent:
+                repo = repo.parent
+            task = c.build(plan, repo, a.profile)
+            print("Pon el dedo para firmar la tarea…")
+            print(f"{task['task_id']}: {c.enqueue(task)}")
+        elif a.action == "enviar":
+            print(c.flush() or "Bandeja de salida vacía.")
+        else:
+            got = c.take()
+            if not got:
+                print("No hay tareas en la cola.")
+                return 0
+            print(f"Recogida {got['task']['task_id']} (intento {got['attempt']})")
+            try:
+                code = Runner(got["plan_path"], hq_home(), profile=got["task"]["profile"], wait_minutes=0).execute()
+            except RunError as e:
+                code = e.code
+            print(f"Resultado enviado: {c.finish(got['task']['task_id'], got['attempt'], code, f'exit {code}')}")
+            return code
+    except (cola.ColaError, signing.SignError, PlanError) as e:
+        print(f"Cola: {e}", file=sys.stderr)
+        return 14
+    return 0
+
+
 def cmd_pi(a) -> int:
     from . import pi_admin
     if a.action == "ssh-key":
@@ -328,6 +369,12 @@ def main(argv: list[str] | None = None) -> int:
     nv.add_argument("action", nargs="?", choices=["activar", "probar", "estado"], default="estado")
     nv.add_argument("--url", default="https://ntfy.sh")
     nv.set_defaults(fn=cmd_avisos)
+
+    cq = sub.add_parser("cola", help="cola de la Pi: encolar (firma con Touch ID), enviar, recoger")
+    cq.add_argument("action", choices=["encolar", "enviar", "recoger"])
+    cq.add_argument("plan", nargs="?")
+    cq.add_argument("--profile", default="eco", choices=["eco", "auto", "turbo", "premium"])
+    cq.set_defaults(fn=cmd_cola)
 
     pp = sub.add_parser("pi", help="preparar la Raspberry Pi: llave SSH y token de la cola")
     pp.add_argument("action", choices=["ssh-key", "token"])
