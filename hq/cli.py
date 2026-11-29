@@ -166,9 +166,9 @@ def cmd_approvals(a) -> int:
         elif a.action == "add-phone-key":
             pub = sys.stdin.read() if a.pubkey in (None, "-") else a.pubkey
             repo = Path(__file__).resolve().parent.parent
-            line = ap.authorized_line(pub, a.label, sys.executable, repo)
+            line = ap.authorized_line(pub, a.label, sys.executable, repo, mode="voz" if a.voz else "approve")
             how = ap.install_key(Path.home() / ".ssh/authorized_keys", line)
-            print(f"Llave '{a.label}' {how}; solo puede ejecutar hq ssh-approve")
+            print(f"Llave '{a.label}' {how}; solo puede ejecutar " + ("hq voz" if a.voz else "hq ssh-approve"))
         else:
             _, text = ap.ssh_command(store, "local", "pendientes")
             print(text)
@@ -303,6 +303,12 @@ def cmd_estado(a) -> int:
     return 0
 
 
+def cmd_voz(a) -> int:
+    from .voz import handle
+    print(handle(os.environ.get("SSH_ORIGINAL_COMMAND") or " ".join(a.texto), hq_home()))
+    return 0
+
+
 def cmd_pi(a) -> int:
     from . import pi_admin
     if a.action == "ssh-key":
@@ -378,6 +384,10 @@ def main(argv: list[str] | None = None) -> int:
     es.add_argument("-n", type=int, default=8)
     es.set_defaults(fn=cmd_estado)
 
+    vz = sub.add_parser("voz", help="(Siri) responde a una frase dictada: estado, pendientes o una petición")
+    vz.add_argument("texto", nargs="*")
+    vz.set_defaults(fn=cmd_voz)
+
     nv = sub.add_parser("avisos", help="avisos al iPhone por ntfy: activar, probar, estado")
     nv.add_argument("action", nargs="?", choices=["activar", "probar", "estado"], default="estado")
     nv.add_argument("--url", default="https://ntfy.sh")
@@ -406,6 +416,7 @@ def main(argv: list[str] | None = None) -> int:
     av.add_argument("--summary")
     av.add_argument("--pubkey", help="llave pública; '-' o vacío para leerla de stdin")
     av.add_argument("--label", default="iphone")
+    av.add_argument("--voz", action="store_true", help="la llave solo podrá usar Jarvis por voz (Siri)")
     av.set_defaults(fn=cmd_approvals)
 
     a = ap.parse_args(argv)

@@ -256,13 +256,16 @@ def parse_pubkey(text: str) -> tuple[str, str]:
     return parts[0], parts[1]
 
 
-def authorized_line(pubkey: str, label: str, python: str, repo: Path) -> str:
+def authorized_line(pubkey: str, label: str, python: str, repo: Path, mode: str = "approve") -> str:
     if not _LABEL.match(label):
         raise ApprovalError("etiqueta no válida")
     ktype, kdata = parse_pubkey(pubkey)
     for v in (python, str(repo)):
         if '"' in v or "\\" in v or "\n" in v:
             raise ApprovalError("ruta con caracteres no admitidos")
+    if mode == "voz":
+        cmd = f"PYTHONPATH={shlex.quote(str(repo))} {shlex.quote(python)} -m hq voz"
+        return f'restrict,command="{cmd}" {ktype} {kdata} saga-hq-{label}'
     cmd = f"PYTHONPATH={shlex.quote(str(repo))} {shlex.quote(python)} -m hq ssh-approve --key {label}"
     return f'restrict,pty,command="{cmd}" {ktype} {kdata} saga-hq-{label}'
 
