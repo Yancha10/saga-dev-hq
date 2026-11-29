@@ -178,6 +178,15 @@ class Runner:
         self.base_branch = _git(self.repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
         self.wt.parent.mkdir(parents=True, exist_ok=True)
         _git(self.repo, "worktree", "add", "-b", self.branch, str(self.wt), self.base)
+        # Dependencias ya instaladas: se comparten con el worktree (enlace), no se reinstalan ni se versionan.
+        for dep in ("node_modules", ".venv", "venv"):
+            if (self.repo / dep).is_dir() and not (self.wt / dep).exists():
+                (self.wt / dep).symlink_to(self.repo / dep, target_is_directory=True)
+                exclude = Path(_git(self.wt, "rev-parse", "--git-path", "info/exclude").strip())
+                exclude = exclude if exclude.is_absolute() else self.wt / exclude
+                exclude.parent.mkdir(parents=True, exist_ok=True)
+                with open(exclude, "a", encoding="utf-8") as f:
+                    f.write(f"\n/{dep}\n")
         self.event("worktree", branch=self.branch, base=self.base)
         return self.wt
 

@@ -64,3 +64,24 @@ class SkillVariantsTest(unittest.TestCase):
             self.assertEqual(build_index([a.parent, b.parent])["divergent"], [])
             (b / "SKILL.md").write_text("---\nname: imp\nversion: 4.9.0\n---\nB")
             self.assertEqual(build_index([a.parent, b.parent])["divergent"], ["imp"])
+
+
+class DetectChecksTest(unittest.TestCase):
+    def test_node_con_pnpm_y_typescript(self):
+        from hq.checks import detect
+        with tempfile.TemporaryDirectory() as d:
+            r = Path(d)
+            (r / "package.json").write_text(json.dumps({"scripts": {"test": "vitest run", "lint": "eslint ."}}))
+            (r / "pnpm-lock.yaml").write_text("")
+            (r / "tsconfig.json").write_text("{}")
+            self.assertEqual(detect(r), {"tests": "pnpm run --silent test", "lint": "pnpm run --silent lint",
+                                         "types": "npx --no-install tsc --noEmit"})
+
+    def test_npm_sin_tests_reales_y_python(self):
+        from hq.checks import detect
+        with tempfile.TemporaryDirectory() as d:
+            r = Path(d)
+            (r / "package.json").write_text(json.dumps({"scripts": {"test": "echo \"Error: no test specified\""}}))
+            (r / "tests").mkdir()
+            (r / "pyproject.toml").write_text("[tool.ruff]\nline-length = 100\n")
+            self.assertEqual(detect(r), {"tests": "python3 -B -m unittest discover -s tests -q", "lint": "ruff check ."})
