@@ -4,21 +4,21 @@ Coordinador mínimo y determinista para trabajar con Codex y Claude sin gestiona
 
 La especificación normativa es [`docs/hq-spec.md`](docs/hq-spec.md). Si algo de este repo la contradice, manda la especificación.
 
-## Estado: Fase 1 — dry-run
+## Estado: Fase 3 — ejecución supervisada
 
 | Qué | Estado |
 | --- | --- |
-| `hq doctor`: diagnóstico de solo lectura | Hecho |
-| `hq plan-check`: valida `PLAN.md` y sube el riesgo con señales objetivas | Hecho |
-| `hq route --dry-run`: explica qué agente haría cada subtarea y por qué | Hecho |
-| Perfiles ECO, AUTO, TURBO y PREMIUM | Hecho (`policy/profiles.toml`) |
-| Frescura de cuotas (fresh, stale, reset_pending, unknown, blocked) | Hecho, con instantáneas manuales |
-| Guard de facturación y entorno en lista blanca | Hecho |
-| Lectura real de cuotas (App Server de Codex, status line de Claude) | Fase 2 |
-| Ejecución supervisada, firma con Touch ID, aprobaciones | Fase 3 |
-| Raspberry Pi, avisos y laboratorio visual | P0–P2 |
+| Diagnóstico, validación de planes y `route --dry-run` | Hecho |
+| Perfiles ECO, AUTO, TURBO y PREMIUM; guard de facturación; entorno en lista blanca | Hecho |
+| Cuotas reales (App Server de Codex, status line de Claude) | Hecho |
+| `jarvis run`: rama `hq/*`, Codex, checks, revisión de Claude, PR en borrador | Hecho |
+| Aprobaciones desde el iPhone (SSH + Face ID) y en el Mac (Touch ID), registro encadenado | Hecho |
+| Protección de `main` en GitHub | Hecho |
+| Pedir tareas en lenguaje natural (Codex escribe el `PLAN.md`) | Pendiente |
+| Raspberry Pi P0: cola firmada, avisos, auditorías (`pi/`) | Preparado, falta el hardware |
+| Laboratorio visual y banco de pruebas (P1–P2) | Pendiente |
 
-En esta fase HQ **no lanza agentes, no usa la red y no gasta cuota**. Hay pruebas que lo garantizan.
+`jarvis route --dry-run` sigue sin lanzar agentes ni gastar cuota; hay pruebas que lo garantizan.
 
 ## Uso
 
