@@ -11,6 +11,7 @@ dependencies = []
 
 [project.scripts]
 hq = "hq.cli:main"
+jarvis = "hq.cli:main"
 
 [tool.setuptools]
 packages = ["hq"]

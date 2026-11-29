@@ -253,7 +253,7 @@ class Runner:
     def commit(self, st_plan: dict):
         _git(self.wt, "add", "-A")
         _git(self.wt, "commit", "-q", "-m", f"hq({st_plan['id']}): {st_plan['title'] or st_plan['class']}\n\n"
-                                             f"Plan {self.plan['plan_hash'][7:19]} · Saga Dev HQ")
+                                             f"Plan {self.plan['plan_hash'][7:19]} · Jarvis (Saga Dev HQ)")
 
     def publish(self, summary: str) -> str | None:
         if not self.push:
@@ -265,7 +265,7 @@ class Runner:
             return None
         if not shutil.which("gh", path=self.base_env.get("PATH")):
             return None
-        body = summary + "\n\n_Generado por Saga Dev HQ. Revisa y fusiona tú._"
+        body = summary + "\n\n_Hecho por Jarvis (Saga Dev HQ). Revisa y fusiona tú._"
         r = subprocess.run(["gh", "pr", "create", "--draft", "--head", self.branch, "--base", self.base_branch, "--title",
                             f"HQ: {self.plan['goal'][:70]}", "--body", body], cwd=self.wt,
                            capture_output=True, text=True, env=self.base_env)
@@ -297,11 +297,11 @@ class Runner:
         pid = self.approval_gate()
         if pid:
             self.say(f"Necesito tu aprobación antes de empezar: {'; '.join(self.route['approvals'])}\n"
-                     f"Desde el iPhone (Termius → Saga HQ): aprobar {pid}\n"
-                     f"Después vuelve a lanzar: hq run {self.plan_path.name}")
+                     f"Desde el iPhone (Termius → Jarvis): aprobar {pid}\n"
+                     f"Después vuelve a lanzar: jarvis run {self.plan_path.name}")
             return EXIT_APPROVAL
         self.worktree()
-        self.say(f"Rama {self.branch} creada. main no se toca.")
+        self.say(f"Jarvis: rama {self.branch} creada. main no se toca.")
         results, outcome = [], "listo"
         code = EXIT_OK
         for st_plan in self.plan["subtasks"]:

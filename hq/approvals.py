@@ -174,9 +174,9 @@ def ssh_command(store: Store, key_label: str, original: str | None, now: datetim
         if verb in ("pendientes", "list", "ls") and len(parts) == 1:
             reqs = store.list_pending(now)
             if not reqs:
-                return 0, "No hay nada pendiente de aprobar."
+                return 0, "Jarvis: no hay nada pendiente de aprobar."
             lines = [f"{r['id']}  {r['task']}: {r['summary']}  (plan {_short(r['plan_hash'])})" for r in reqs]
-            return 0, "\n".join(lines) + "\n\n" + HELP
+            return 0, "Jarvis · pendiente de tu aprobación:\n" + "\n".join(lines) + "\n\n" + HELP
         if verb in ("aprobar", "rechazar") and len(parts) == 2:
             e = store.decide(parts[1].lower(), verb == "aprobar", key_label, "ssh", now)
             word = "Aprobada" if e["approved"] else "Rechazada"
@@ -190,11 +190,11 @@ def interactive(store: Store, key_label: str, read=input, write=print, max_cmds:
     """Sesión corta para Termius: enseña lo pendiente y acepta unas pocas órdenes."""
     code, text = ssh_command(store, key_label, "pendientes")
     write(text)
-    if text.startswith("No hay nada"):
+    if "no hay nada" in text:
         return code
     for _ in range(max_cmds):
         try:
-            line = read("\nhq> ").strip()
+            line = read("\njarvis> ").strip()
         except EOFError:
             break
         if line.lower() in ("", "salir", "exit", "q"):

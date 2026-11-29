@@ -160,7 +160,8 @@ def cmd_run(a) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="hq", description="Saga Dev HQ — Fase 1 (sin ejecución de agentes)")
+    prog = "jarvis" if Path(sys.argv[0]).name.startswith("jarvis") else "hq"
+    ap = argparse.ArgumentParser(prog=prog, description="Jarvis · Saga Dev HQ: planifica, enruta y ejecuta tareas con Codex y Claude")
     ap.add_argument("--version", action="version", version=f"hq {__version__}")
     ap.add_argument("--policy-dir", default=None, help="carpeta de políticas (por defecto ./policy del paquete)")
     sub = ap.add_subparsers(dest="cmd", required=True)
