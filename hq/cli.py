@@ -214,10 +214,19 @@ def cmd_run(a) -> int:
 def cmd_pide(a) -> int:
     from . import planner
     from .run import Runner, RunError
-    repo = Path(a.repo or ".").resolve()
+    request = " ".join(a.peticion).strip()
+    if a.nuevo:
+        from . import nuevo
+        try:
+            repo = nuevo.create(a.nuevo, request or a.nuevo, hq_home(), Path.home() / "SagaDevHQ" / "proyectos")
+        except nuevo.NuevoError as e:
+            print(f"No he podido crear el proyecto: {e}", file=sys.stderr)
+            return 12
+        print(f"Jarvis: proyecto nuevo en {repo} (GitHub privado, rama main).")
+    else:
+        repo = Path(a.repo or ".").resolve()
     pol = policy.load(a.policy_dir)
     idx = build_index()
-    request = " ".join(a.peticion).strip()
     if not request:
         print("Dime qué quieres: jarvis pide \"añade modo oscuro a la app\"", file=sys.stderr)
         return 2
@@ -400,6 +409,7 @@ def main(argv: list[str] | None = None) -> int:
     pd = sub.add_parser("pide", help="pide algo en lenguaje natural: Jarvis planifica y lo ejecuta")
     pd.add_argument("peticion", nargs="+", help='lo que quieres, entre comillas')
     pd.add_argument("--repo", help="repositorio (por defecto, la carpeta actual)")
+    pd.add_argument("--nuevo", metavar="NOMBRE", help="crea un proyecto nuevo (repo privado) y lo construye")
     pd.add_argument("--profile", choices=["eco", "auto", "turbo", "premium"])
     pd.add_argument("--solo-plan", action="store_true", help="solo escribe el plan, no lo ejecuta")
     pd.add_argument("--sin-dudas", action="store_true", help="ejecuta aunque Codex tenga dudas abiertas")

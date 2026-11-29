@@ -122,3 +122,19 @@ class NoDepsTest(unittest.TestCase):
                           {"PATH": "/usr/bin:/bin"}, wt / "logs")
             self.assertEqual([r["state"] for r in res], ["missing", "missing"])
             self.assertIn("dependencias", res[0]["detail"])
+
+
+class SlotsTest(unittest.TestCase):
+    def test_plazas_limitadas_y_liberadas(self):
+        from hq import slots
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            a = slots.try_acquire(root, 2)
+            b = slots.try_acquire(root, 2)
+            self.assertIsNotNone(a); self.assertIsNotNone(b)
+            self.assertIsNone(slots.try_acquire(root, 2))
+            self.assertIsNone(slots.acquire(root, 2, wait_seconds=0.3, poll=0.1))
+            a.release()
+            c = slots.acquire(root, 2, wait_seconds=1, poll=0.1)
+            self.assertIsNotNone(c)
+            b.release(); c.release()

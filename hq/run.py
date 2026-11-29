@@ -87,6 +87,7 @@ class Runner:
         self.billing_commands = billing_commands
         self.skill_index = skill_index
         self.wait_minutes = wait_minutes
+        self.slot_wait = 3600
         self.poll_seconds = poll_seconds
 
     # --- utilidades ---------------------------------------------------------
@@ -184,6 +185,11 @@ class Runner:
         self.base_branch = _git(self.repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
         self.wt.parent.mkdir(parents=True, exist_ok=True)
         _git(self.repo, "worktree", "add", "-b", self.branch, str(self.wt), self.base)
+        exclude = Path(_git(self.wt, "rev-parse", "--git-path", "info/exclude").strip())
+        exclude = exclude if exclude.is_absolute() else self.wt / exclude
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        with open(exclude, "a", encoding="utf-8") as f:
+            f.write("\n/.hq-shots/\n")
         # Dependencias ya instaladas: se comparten con el worktree (enlace), no se reinstalan ni se versionan.
         for dep in ("node_modules", ".venv", "venv"):
             if (self.repo / dep).is_dir() and not (self.wt / dep).exists():
@@ -225,6 +231,24 @@ class Runner:
                                          files=", ".join(st_plan["files"]) or "(sin declarar)",
                                          skills=", ".join(st_route["skills"]) or "ninguna", extra=extra)
             impl = st_route["implementer"]
+            if st_plan["class"] == "research" and attempt == 1:
+                from . import gemini
+                ok, exe = gemini.available(Path(self.base_env.get("HOME", Path.home())), self.base_env)
+                if ok:
+                    self.say(f"[{st_plan['id']}] Gemini investigando…")
+                    g = gemini.run(exe, self.plan["goal"], st_plan, self.wt, self.agent_env(),
+                                   logs / "gemini.jsonl", timeout=self.timeout)
+                    self.event("gemini", subtask=st_plan["id"], ok=g["ok"], detail=g.get("detail", g.get("file")))
+                    if g["ok"]:
+                        files = self.changed_files()
+                        res = checks_mod.run_all(st_route["checks"], self.wt, definitions, self.agent_env(), logs)
+                        result.update(state="ok" if not checks_mod.failed(res) else "failed", checks=res,
+                                      files=files, agent="gemini")
+                        if result["state"] == "ok":
+                            return result
+                    self.say(f"[{st_plan['id']}] Gemini no pudo ({g.get('detail', 'checks')}); sigue Codex")
+                else:
+                    self.say(f"[{st_plan['id']}] {exe}; investiga Codex")
             cmd = [self.codex, "exec", "-C", str(self.wt), "-s", "workspace-write", "--json",
                    "-c", "approval_policy=\"never\"", "-c", f"model_reasoning_effort=\"{impl['effort']}\""]
             if impl.get("model"):
@@ -318,7 +342,7 @@ class Runner:
             for res in results:
                 st = next(s for s in self.route["subtasks"] if s["id"] == res["id"])
                 w.writerow([self.plan["plan_hash"][7:19], _now(), self.route["profile"], res["id"], st["class"],
-                            st["risk"], "codex", st["implementer"].get("model") or "defecto",
+                            st["risk"], res.get("agent", "codex"), st["implementer"].get("model") or "defecto",
                             st["implementer"]["effort"], res["attempts"],
                             all(c["state"] != "fail" for c in res.get("checks", [])),
                             len((res.get("review") or {}).get("findings", [])), round(minutes, 1),
@@ -336,6 +360,17 @@ class Runner:
                      f"Desde el iPhone (Termius → Jarvis): aprobar {pid}\n"
                      f"Después vuelve a lanzar: jarvis run {self.plan_path.name}")
             return EXIT_APPROVAL
+        from . import slots
+        limit = int(self.pol.profile(self.route["profile"])[1].get("parallel", 1))
+        self.slot = slots.acquire(self.home / "slots", limit, wait_seconds=self.slot_wait, say=self.say)
+        if self.slot is None:
+            raise RunError(EXIT_ABORT, "no se liberó ninguna plaza de ejecución a tiempo")
+        try:
+            return self._execute_in_slot(t0)
+        finally:
+            self.slot.release()
+
+    def _execute_in_slot(self, t0) -> int:
         self.worktree()
         self.say(f"Jarvis: rama {self.branch} creada. main no se toca.")
         results, outcome = [], "listo"

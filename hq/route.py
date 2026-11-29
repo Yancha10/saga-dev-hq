@@ -123,6 +123,10 @@ def route(plan: dict, pol: Policy, quotas: dict[str, dict], billing_findings: li
             if s["state"] == "blocked":
                 decision = _worse(decision, "abort")
                 reasons.append(f"{provider}: {s['reason']}")
+            elif s["state"] == "unknown" and provider == "claude":
+                # Solo revisa: si la cuota estuviera agotada, la revisión queda pendiente (nunca se paga de más).
+                reasons.append("claude: cuota desconocida; revisa igualmente y, si no hay cuota, la revisión queda "
+                               "pendiente para ti")
             elif s["state"] == "unknown":
                 decision = _worse(decision, prof["on_unknown"])
                 verb = "se detiene" if prof["on_unknown"] == "abort" else "pregunta"

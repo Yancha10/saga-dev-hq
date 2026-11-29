@@ -68,6 +68,9 @@ def build(goal: str, subtask: dict, diff: str, checks: list[dict], questions: li
         head.append(line)
         if c.get("tail"):
             head += ["```", c["tail"][-600:], "```"]
+    shots = [sh for c in checks for sh in c.get("shots", [])]
+    if shots:
+        head.append("- capturas de la interfaz (ábrelas con Read y revisa que se vea bien): " + ", ".join(shots))
     if dropped:
         head.append(f"- archivos omitidos por seguridad: {', '.join(dropped)}")
     tail = ["", "## Preguntas"] + [f"{i}. {q}" for i, q in enumerate(questions, 1)]

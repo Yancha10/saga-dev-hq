@@ -14,7 +14,8 @@ La especificación normativa es [`docs/hq-spec.md`](docs/hq-spec.md). Si algo de
 | `jarvis run`: rama `hq/*`, Codex, checks, revisión de Claude, PR en borrador | Hecho |
 | Aprobaciones desde el iPhone (SSH + Face ID) y en el Mac (Touch ID), registro encadenado | Hecho |
 | Protección de `main` en GitHub | Hecho |
-| Pedir tareas en lenguaje natural (`jarvis pide`) | Hecho |
+| Pedir tareas en lenguaje natural (`jarvis pide`), proyectos nuevos y voz con Siri | Hecho |
+| Comprobación visual (capturas con Chrome), Gemini para investigar, varias tareas a la vez | Hecho |
 | Raspberry Pi P0: cola firmada, avisos, auditorías (`pi/`) | Preparado, falta el hardware |
 | Laboratorio visual y banco de pruebas (P1–P2) | Pendiente |
 
@@ -42,6 +43,7 @@ python3 -m hq informe
 | Orden | Qué hace |
 | --- | --- |
 | `jarvis pide "añade modo oscuro"` | Pide en lenguaje natural: Codex escribe el plan (en solo lectura), Jarvis lo valida y lo ejecuta. `--solo-plan` para revisarlo antes. |
+| `jarvis pide --nuevo "Nombre" "qué quieres"` | Proyecto nuevo: repo privado en GitHub, base inicial y a construir. También por voz: «nuevo proyecto llamado …». |
 | `jarvis run PLAN.md` | Ejecuta el plan: rama `hq/*`, Codex, checks, revisión de Claude, PR en borrador. Si necesita aprobación, espera hasta 60 min (`--wait`) y sigue solo cuando apruebas. |
 | `jarvis route PLAN.md --dry-run` | Explica qué haría, sin lanzar nada ni gastar cuota. |
 | `jarvis quota [refresh]` | Estado de las cuotas de Codex y Claude. |
@@ -124,7 +126,7 @@ jarvis approvals verify
 hq/            paquete (solo biblioteca estándar)
 policy/        perfiles, clases, operaciones sensibles y reglas de skills (TOML)
 schemas/       contratos JSON: quota, plan y route
-skills/saga-hq skill compartida para Codex y Claude
+skills/jarvis   skill compartida para Codex y Claude (también en Orca)
 templates/     PLAN.example.md
 docs/          especificación normativa e informe de la Fase 0
 tests/         pruebas (python3 -m unittest discover -s tests -t tests)

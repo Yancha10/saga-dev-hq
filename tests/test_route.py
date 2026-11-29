@@ -43,6 +43,14 @@ class TestRoute(unittest.TestCase):
         r = run(plan_text(sub()), quotas={})
         self.assertEqual(r["decision"], "ask")
 
+    def test_claude_desconocido_no_frena_la_revision(self):
+        quotas = {k: v for k, v in FRESH.items() if k != "claude"}
+        r = run(plan_text(sub(risk="medium")), quotas=quotas, profile="turbo")
+        st = r["subtasks"][0]
+        self.assertEqual(r["decision"], "proceed")
+        self.assertEqual(st["reviewer"]["model"], "sonnet")
+        self.assertTrue(any("revisa igualmente" in x for x in st["reasons"]))
+
     def test_reinicio_pendiente_no_cuenta_como_disponible(self):
         r = run(plan_text(sub()), quotas=q.load_dir(FIX / "quota_reset"), profile="eco")
         self.assertEqual(r["decision"], "abort")
