@@ -30,6 +30,7 @@ python3 -m hq plan-check templates/PLAN.example.md
 python3 -m hq route templates/PLAN.example.md --dry-run
 python3 -m hq route PLAN.md --dry-run --profile eco --json
 python3 -m hq quota
+python3 -m hq informe
 ```
 
 `hq route` devuelve 0 si puede seguir, 10 si necesita tu decisión y 11 si se detendría.
@@ -43,6 +44,7 @@ python3 -m hq quota
 | `jarvis run PLAN.md` | Ejecuta el plan: rama `hq/*`, Codex, checks, revisión de Claude, PR en borrador. Si necesita aprobación, espera hasta 60 min (`--wait`) y sigue solo cuando apruebas. |
 | `jarvis route PLAN.md --dry-run` | Explica qué haría, sin lanzar nada ni gastar cuota. |
 | `jarvis quota [refresh]` | Estado de las cuotas de Codex y Claude. |
+| `jarvis informe` | Resume los últimos siete días de `metrics/runs.csv` en Markdown y español. |
 | `jarvis approvals [list|aprobar <id>|rechazar <id>|verify]` | Aprobaciones. En el Mac, `aprobar` firma con Touch ID. |
 | `jarvis pi ssh-key` / `jarvis pi token` | Preparar la Raspberry Pi (ver `pi/README.md`). |
 | `jarvis doctor` | Diagnóstico de solo lectura. |
@@ -50,6 +52,18 @@ python3 -m hq quota
 Desde el iPhone: Termius → **Jarvis** (Face ID) → `aprobar` si solo hay una petición, o `aprobar <id>`.
 
 Códigos de salida de `jarvis run`: 0 listo · 11 se detiene · 20 timeout · 21 bucle · 22 facturación · 30 checks fallan · 31 aprobación pendiente · 33 la revisión pide cambios.
+
+### Informe semanal
+
+`jarvis informe` lee `$HQ_HOME/metrics/runs.csv` (por defecto, `~/.saga-hq/metrics/runs.csv`) y escribe el informe en la salida estándar, sin modificar el registro ni lanzar agentes. Incluye las subtareas registradas desde hace siete días hasta el instante actual, con ambos extremos incluidos y fechas en UTC. Los minutos se muestran por ejecución y no se suman, porque se repiten por subtarea.
+
+```bash
+jarvis informe
+jarvis informe > informe-semanal.md
+jarvis informe --now 2026-11-29T10:05:00Z
+```
+
+`--now` fija el final del periodo para reproducir un informe; una fecha sin zona se interpreta en UTC. También funciona con `python3 -m hq informe` y `hq informe`. Si el CSV falta, está vacío o no contiene registros en el periodo, devuelve un informe sin datos con código 0. Los errores de lectura, CSV o fecha se explican en la salida de error y devuelven código 2.
 
 ## Aprobar tareas desde el iPhone
 
