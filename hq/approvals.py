@@ -184,8 +184,7 @@ class Store:
 
 
 # --- canal SSH ---------------------------------------------------------------
-HELP = ("Órdenes: pendientes | aprobar <id> | rechazar <id>\n"
-        "Ejemplo: aprobar k7m2xq")
+HELP = ("Órdenes: aprobar | rechazar (si solo hay una) · aprobar <id> · rechazar <id> · pendientes · salir")
 
 
 def ssh_command(store: Store, key_label: str, original: str | None, now: datetime | None = None) -> tuple[int, str]:
@@ -202,10 +201,24 @@ def ssh_command(store: Store, key_label: str, original: str | None, now: datetim
             reqs = store.list_pending(now)
             if not reqs:
                 return 0, "Jarvis: no hay nada pendiente de aprobar."
-            lines = [f"{r['id']}  {r['task']}: {r['summary']}  (plan {_short(r['plan_hash'])})" for r in reqs]
-            return 0, "Jarvis · pendiente de tu aprobación:\n" + "\n".join(lines) + "\n\n" + HELP
+            lines = [f"[{r['id']}] {r['summary']}\n    tarea: {r['task']} · huella del plan {_short(r['plan_hash'])}"
+                     for r in reqs]
+            hint = (f"\nEscribe «aprobar» o «rechazar»." if len(reqs) == 1
+                    else "\nEscribe «aprobar <id>», por ejemplo: aprobar " + reqs[0]["id"])
+            return 0, "Jarvis · pendiente de tu aprobación:\n" + "\n".join(lines) + "\n" + hint
+        if verb in ("si", "sí", "ok"):
+            verb = "aprobar"
+        if verb in ("no",):
+            verb = "rechazar"
+        if verb in ("aprobar", "rechazar") and len(parts) == 1:
+            reqs = store.list_pending(now)
+            if len(reqs) != 1:
+                return 2, ("No hay nada pendiente." if not reqs else
+                           "Hay varias pendientes: escribe «aprobar <id>» con el id entre corchetes.")
+            parts = [verb, reqs[0]["id"]]
         if verb in ("aprobar", "rechazar") and len(parts) == 2:
-            e = store.decide(parts[1].lower(), verb == "aprobar", key_label, "ssh", now)
+            pid = parts[1].lower().strip("[]")
+            e = store.decide(pid, verb == "aprobar", key_label, "ssh", now)
             word = "Aprobada" if e["approved"] else "Rechazada"
             return 0, f"{word}: {e['task']} (plan {_short(e['plan_hash'])}), registro #{e['seq']}"
     except ApprovalError as err:

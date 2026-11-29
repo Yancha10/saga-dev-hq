@@ -35,6 +35,21 @@ class ApprovalsTest(unittest.TestCase):
         code, _ = ap.ssh_command(self.store, "iphone", f"aprobar {r['id']}", T0)
         self.assertEqual(code, 1)
 
+    def test_aprobar_sin_id_si_solo_hay_una(self):
+        r = self.store.request("s9", H, "algo", now=T0)
+        code, text = ap.ssh_command(self.store, "iphone", "pendientes", T0)
+        self.assertIn(f"[{r['id']}]", text)
+        self.assertIn("«aprobar»", text)
+        code, text = ap.ssh_command(self.store, "iphone", "sí", T0)
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.store.status(r["id"], H), "approved")
+        r2 = self.store.request("a", H, "x", now=T0)
+        self.store.request("b", H, "y", now=T0)
+        code, text = ap.ssh_command(self.store, "iphone", "aprobar", T0)
+        self.assertEqual(code, 2)
+        self.assertIn("varias", text)
+        self.assertEqual(ap.ssh_command(self.store, "iphone", f"aprobar [{r2['id']}]", T0)[0], 0)
+
     def test_rechazo_y_caducidad(self):
         r1 = self.store.request("s1", H, "x", now=T0)
         ap.ssh_command(self.store, "iphone", f"rechazar {r1['id']}", T0)
@@ -45,7 +60,7 @@ class ApprovalsTest(unittest.TestCase):
         self.assertIn("caducado", text)
 
     def test_ordenes_raras_no_hacen_nada(self):
-        for cmd in ["bash", "aprobar", "aprobar ../../x", "aprobar abc; rm -rf ~", "pendientes extra", 'aprobar "a b"']:
+        for cmd in ["bash", "aprobar", "rechazar", "aprobar ../../x", "aprobar abc; rm -rf ~", "pendientes extra", 'aprobar "a b"']:
             code, _ = ap.ssh_command(self.store, "iphone", cmd, T0)
             self.assertNotEqual(code, 0, cmd)
         self.assertEqual(self.store.entries(), [])
