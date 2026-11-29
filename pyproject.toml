@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "saga-dev-hq"
+version = "0.1.0"
+description = "Coordinador mínimo y determinista de agentes (Codex + Claude) para Saga Dev HQ"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+hq = "hq.cli:main"
+jarvis = "hq.cli:main"
+
+[tool.setuptools]
+packages = ["hq"]

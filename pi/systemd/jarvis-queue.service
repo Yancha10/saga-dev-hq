@@ -1,0 +1,20 @@
+[Unit]
+Description=Jarvis · cola persistente (API mínima, solo 127.0.0.1)
+After=network-online.target time-sync.target
+Wants=network-online.target
+
+[Service]
+User=hq-infra
+WorkingDirectory=/srv/hq/app
+ExecStart=/usr/bin/python3 -m pi.hq_queue.server --root /srv/hq --port 8740
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/hq
+PrivateTmp=true
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,281 @@
+"""Interfaz de línea de comandos de HQ (Fase 1)."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+from . import __version__, billing, doctor, policy, quota
+from .plan import PlanError, check_file
+from .route import narrate, route
+from .skills import build_index
+
+
+def hq_home() -> Path:
+    return Path(os.environ.get("HQ_HOME", "~/.saga-hq")).expanduser()
+
+
+def _write(path: str | None, data: dict) -> None:
+    text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    if path in (None, "-"):
+        return
+    Path(path).write_text(text, encoding="utf-8")
+
+
+def cmd_doctor(a) -> int:
+    checks = doctor.run()
+    print(json.dumps(checks, ensure_ascii=False, indent=2) if a.json else doctor.render(checks))
+    return 1 if any(c["state"] == "fail" for c in checks) else 0
+
+
+def cmd_plan_check(a) -> int:
+    pol = policy.load(a.policy_dir)
+    try:
+        plan = check_file(Path(a.plan), pol)
+    except PlanError as e:
+        print("PLAN inválido:", *(f"  - {x}" for x in e.errors), sep="\n", file=sys.stderr)
+        return 2
+    _write(a.output, plan)
+    if a.output in (None, "-"):
+        print(json.dumps(plan, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_route(a) -> int:
+    if not a.dry_run:
+        print("Para ejecutar de verdad usa `hq run PLAN.md`; `hq route` solo hace --dry-run.", file=sys.stderr)
+        return 3
+    pol = policy.load(a.policy_dir)
+    try:
+        plan = check_file(Path(a.plan), pol)
+    except PlanError as e:
+        print("PLAN inválido:", *(f"  - {x}" for x in e.errors), sep="\n", file=sys.stderr)
+        return 2
+    quotas = quota.load_dir(Path(a.quota_dir) if a.quota_dir else hq_home() / "state/quota")
+    findings = billing.check(repo=Path(a.plan).resolve().parent, run_commands=False)
+    idx = build_index()
+    index = idx if idx["skills"] else None
+    now = quota.parse_ts(a.now) if a.now else quota.now_utc()
+    r = route(plan, pol, quotas, findings, index, now, profile=a.profile, dry_run=True)
+    _write(a.output, r)
+    print(json.dumps(r, ensure_ascii=False, indent=2) if a.json else narrate(r))
+    return {"proceed": 0, "ask": 10, "abort": 11}[r["decision"]]
+
+
+def cmd_quota(a) -> int:
+    directory = Path(a.quota_dir) if a.quota_dir else hq_home() / "state/quota"
+    if a.action == "refresh":
+        from . import codex_quota
+        from .claude_statusline import write_atomic
+        try:
+            snap = codex_quota.to_snapshot(codex_quota.read(), quota.now_utc())
+        except codex_quota.CodexQuotaError as e:
+            print(f"codex: no se pudo leer la cuota ({e})", file=sys.stderr)
+            return 5
+        write_atomic(directory / "codex.json", snap)
+        print(f"codex: {len(snap['windows'])} ventanas guardadas en {directory / 'codex.json'}")
+        if snap["paid_credits_present"]:
+            print("  aviso: la cuenta tiene créditos de pago; HQ nunca los usará")
+    snaps = quota.load_dir(directory)
+    now = quota.now_utc()
+    for p in quota.PROVIDERS:
+        s = quota.status(snaps.get(p), now, 100.0)
+        print(f"{p:7} {s['state']:8} {s['reason']}")
+        for window in (snaps.get(p) or {}).get("windows") or []:
+            scope = window.get("scope", "all")
+            minutes = window.get("window_min")
+            duration = f"{minutes} min" if minutes is not None else "duración desconocida"
+            print(f"  {scope} / {duration}: {quota.reset_countdown(window.get('resets_at'), now)}")
+    return 0
+
+
+def cmd_statusline(a) -> int:
+    from . import claude_statusline as cs
+    home = Path.home()
+    repo = Path(__file__).resolve().parent.parent
+    if a.action == "run":
+        sys.stdout.write(cs.run(sys.stdin.read(), hq_home() / "state/quota", hq_home() / "statusline-chain.json"))
+        return 0
+    if a.action == "install":
+        print(cs.install(home, hq_home(), repo))
+    elif a.action == "uninstall":
+        print(cs.uninstall(home, hq_home()))
+    else:
+        print(cs.status(home, repo))
+    return 0
+
+
+def _approvals_store():
+    from .approvals import Store
+    return Store(hq_home() / "state/approvals")
+
+
+def cmd_ssh_approve(a) -> int:
+    from .approvals import interactive, ssh_command
+    original = os.environ.get("SSH_ORIGINAL_COMMAND")
+    if not original and sys.stdin.isatty():
+        return interactive(_approvals_store(), a.key)
+    code, text = ssh_command(_approvals_store(), a.key, original)
+    print(text)
+    return code
+
+
+def cmd_approvals(a) -> int:
+    from . import approvals as ap
+    store = _approvals_store()
+    try:
+        if a.action == "verify":
+            from . import signing
+            entries = store.verify()
+            signed = [e for e in entries if e.get("sig")]
+            allowed = hq_home() / "allowed_signers"
+            bad = 0
+            if signed and allowed.exists():
+                ident = allowed.read_text().split()[0]
+                bad = sum(not signing.verify(ap.signed_text(e), e["sig"], allowed, ident) for e in signed)
+            print(f"Registro correcto: {len(entries)} entradas, {len(signed)} firmadas con Touch ID"
+                  + (f", {bad} FIRMAS INVÁLIDAS" if bad else ""))
+            return 7 if bad else 0
+        elif a.action in ("aprobar", "rechazar"):
+            from . import signing
+            if not a.id:
+                print(f"Uso: jarvis approvals {a.action} <id>", file=sys.stderr)
+                return 2
+            key = signing.default_key(hq_home())
+            if not key:
+                print("No hay llave de Touch ID en ~/.saga-hq/keys", file=sys.stderr)
+                return 6
+            req = store.peek(a.id)
+            print(f"{a.action.capitalize()} {req['id']}: {req['task']} — {req['summary']}\n"
+                  "Pon el dedo en el sensor para firmar…")
+            try:
+                e = store.decide(a.id, a.action == "aprobar", "mac", "touchid",
+                                 signer=lambda t: signing.sign(t, key))
+            except signing.SignError as err:
+                print(f"No firmado: {err}", file=sys.stderr)
+                return 6
+            print(f"{'Aprobada' if e['approved'] else 'Rechazada'} y firmada con Touch ID (registro #{e['seq']})")
+        elif a.action == "request":
+            if not (a.task and a.plan_hash):
+                print("request necesita --task y --plan-hash", file=sys.stderr)
+                return 2
+            r = store.request(a.task, a.plan_hash, a.summary or a.task)
+            print(f"Pendiente {r['id']}: {r['task']} (caduca {r['expires_at']})")
+        elif a.action == "add-phone-key":
+            pub = sys.stdin.read() if a.pubkey in (None, "-") else a.pubkey
+            repo = Path(__file__).resolve().parent.parent
+            line = ap.authorized_line(pub, a.label, sys.executable, repo)
+            how = ap.install_key(Path.home() / ".ssh/authorized_keys", line)
+            print(f"Llave '{a.label}' {how}; solo puede ejecutar hq ssh-approve")
+        else:
+            _, text = ap.ssh_command(store, "local", "pendientes")
+            print(text)
+    except ap.ApprovalError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 6
+    return 0
+
+
+def cmd_run(a) -> int:
+    from .run import Runner, RunError
+    try:
+        r = Runner(Path(a.plan), hq_home(), profile=a.profile, push=not a.no_push,
+                   policy_dir=Path(a.policy_dir) if a.policy_dir else None, timeout=a.timeout,
+                   wait_minutes=a.wait)
+        return r.execute()
+    except RunError as e:
+        print(f"Parado: {e}", file=sys.stderr)
+        return e.code
+    except PlanError as e:
+        print("PLAN inválido:", *(f"  - {x}" for x in e.errors), sep="\n", file=sys.stderr)
+        return 2
+
+
+def cmd_pi(a) -> int:
+    from . import pi_admin
+    if a.action == "ssh-key":
+        print("Pega esta clave en Raspberry Pi Imager (Servicios → SSH con clave pública):\n")
+        print(pi_admin.ssh_key(Path.home()))
+    else:
+        entry = pi_admin.token(hq_home(), a.device)
+        print("Añade esto a /srv/hq/etc/tokens.json en la Pi (es solo el sha256; el token se queda en el Mac):\n")
+        print(pi_admin.tokens_json(entry))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except (AttributeError, ValueError):
+        pass
+    prog = os.environ.get("HQ_PROG") or ("jarvis" if Path(sys.argv[0]).name.startswith("jarvis") else "hq")
+    ap = argparse.ArgumentParser(prog=prog, description="Jarvis · Saga Dev HQ: planifica, enruta y ejecuta tareas con Codex y Claude")
+    ap.add_argument("--version", action="version", version=f"hq {__version__}")
+    ap.add_argument("--policy-dir", default=None, help="carpeta de políticas (por defecto ./policy del paquete)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    d = sub.add_parser("doctor", help="diagnóstico de solo lectura")
+    d.add_argument("--json", action="store_true")
+    d.set_defaults(fn=cmd_doctor)
+
+    p = sub.add_parser("plan-check", help="valida PLAN.md y escribe plan.json")
+    p.add_argument("plan")
+    p.add_argument("-o", "--output", default=None)
+    p.set_defaults(fn=cmd_plan_check)
+
+    r = sub.add_parser("route", help="decide agente, modelo y skills por subtarea")
+    r.add_argument("plan")
+    r.add_argument("--dry-run", action="store_true", help="explica sin lanzar nada (obligatorio en Fase 1)")
+    r.add_argument("--profile", choices=["eco", "auto", "turbo", "premium"])
+    r.add_argument("--quota-dir", default=None)
+    r.add_argument("--now", default=None, help="instante ISO para pruebas reproducibles")
+    r.add_argument("-o", "--output", default=None)
+    r.add_argument("--json", action="store_true")
+    r.set_defaults(fn=cmd_route)
+
+    qp = sub.add_parser("quota", help="estado de las instantáneas de cuota")
+    qp.add_argument("action", nargs="?", choices=["show", "refresh"], default="show",
+                    help="refresh lee la cuota de Codex por el App Server (no gasta cuota)")
+    qp.add_argument("--quota-dir", default=None)
+    qp.set_defaults(fn=cmd_quota)
+
+    sl = sub.add_parser("statusline", help="(uso interno) status line de Claude encadenada")
+    sl.add_argument("action", nargs="?", choices=["run", "install", "uninstall", "status"], default="run")
+    sl.set_defaults(fn=cmd_statusline)
+
+    rn = sub.add_parser("run", help="ejecución supervisada: rama hq/*, Codex, checks, revisión, PR en borrador")
+    rn.add_argument("plan")
+    rn.add_argument("--profile", choices=["eco", "auto", "turbo", "premium"])
+    rn.add_argument("--no-push", action="store_true", help="no sube la rama ni abre PR")
+    rn.add_argument("--timeout", type=int, default=1800, help="segundos máximos por llamada a Codex")
+    rn.add_argument("--wait", type=float, default=60,
+                    help="minutos que Jarvis espera tu aprobación desde el iPhone antes de rendirse (0 = no esperar)")
+    rn.set_defaults(fn=cmd_run)
+
+    pp = sub.add_parser("pi", help="preparar la Raspberry Pi: llave SSH y token de la cola")
+    pp.add_argument("action", choices=["ssh-key", "token"])
+    pp.add_argument("device", nargs="?", default="mac")
+    pp.set_defaults(fn=cmd_pi)
+
+    sa = sub.add_parser("ssh-approve", help="(uso interno) orden forzada de la llave del iPhone")
+    sa.add_argument("--key", required=True)
+    sa.set_defaults(fn=cmd_ssh_approve)
+
+    av = sub.add_parser("approvals", help="aprobaciones: list, request, verify, add-phone-key")
+    av.add_argument("action", nargs="?", choices=["list", "aprobar", "rechazar", "request", "verify", "add-phone-key"], default="list")
+    av.add_argument("id", nargs="?", help="id de la petición (para aprobar/rechazar)")
+    av.add_argument("--task")
+    av.add_argument("--plan-hash")
+    av.add_argument("--summary")
+    av.add_argument("--pubkey", help="llave pública; '-' o vacío para leerla de stdin")
+    av.add_argument("--label", default="iphone")
+    av.set_defaults(fn=cmd_approvals)
+
+    a = ap.parse_args(argv)
+    try:
+        return a.fn(a)
+    except policy.PolicyError as e:
+        print(f"Política inválida: {e}", file=sys.stderr)
+        return 4

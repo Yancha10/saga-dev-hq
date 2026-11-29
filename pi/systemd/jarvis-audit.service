@@ -1,0 +1,14 @@
+[Unit]
+Description=Jarvis · auditoría de webs (TLS, enlaces, salud)
+After=network-online.target time-sync.target
+
+[Service]
+Type=oneshot
+User=hq-infra
+WorkingDirectory=/srv/hq/app
+ExecStart=/usr/bin/python3 -m pi.audit --config /srv/hq/etc/audit.toml --out /srv/hq/audits
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/hq/audits
+PrivateTmp=true

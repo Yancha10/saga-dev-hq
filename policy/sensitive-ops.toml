@@ -1,0 +1,28 @@
+# Rutas que convierten una subtarea en sensible: riesgo alto y aprobación tuya obligatoria.
+# Sintaxis tipo .gitignore: un patrón sin "/" se compara con el nombre del archivo en cualquier
+# carpeta; con "/" se ancla a la raíz del repo; "**" cruza carpetas y "*" no.
+# Es deliberadamente conservador: un falso positivo solo cuesta una pregunta.
+
+[[rule]]
+name = "ci"
+globs = [".github/**", ".gitlab-ci.yml", ".circleci/**"]
+
+[[rule]]
+name = "dependencias"
+globs = ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lockb", "pyproject.toml", "poetry.lock", "uv.lock", "requirements*.txt", "Cargo.toml", "Cargo.lock", "Podfile", "Podfile.lock", "go.mod", "go.sum"]
+
+[[rule]]
+name = "secretos_y_auth"
+globs = [".env", ".env.*", "*secret*", "*auth*", "*credential*", "*.pem", "*.key", "*.p12"]
+
+[[rule]]
+name = "migraciones"
+globs = ["**/migrations/**", "**/migrate/**"]
+
+[[rule]]
+name = "infraestructura"
+globs = ["Dockerfile", "docker-compose*.yml", "infra/**", "*.tf", "deploy/**"]
+
+[[rule]]
+name = "politicas_hq"
+globs = ["policy/**", "schemas/**", ".saga-hq/**"]

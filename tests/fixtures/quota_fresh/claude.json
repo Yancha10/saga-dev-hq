@@ -1,0 +1,4 @@
+{"provider": "claude", "observed_at": "2026-11-29T10:02:00Z", "source": "official",
+ "windows": [{"scope": "all", "window_min": 300, "used_pct": 20, "resets_at": "2026-11-29T14:00:00Z"},
+             {"scope": "all", "window_min": 10080, "used_pct": 55, "resets_at": "2026-12-02T09:00:00Z"}],
+ "blocked_until": null, "evidence": "statusline"}

@@ -1,0 +1,10 @@
+[Unit]
+Description=Jarvis · auditoría de webs cada noche
+
+[Timer]
+OnCalendar=*-*-* 04:20
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

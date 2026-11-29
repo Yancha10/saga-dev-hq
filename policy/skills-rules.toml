@@ -1,0 +1,27 @@
+# Skills y MCP que se añaden por señales objetivas, además de las que proponga el plan.
+
+[caps]
+default = 3        # sin motivo
+justified = 5      # con skills_reason en la subtarea
+# más de 5 => pide aprobación
+
+[[rule]]
+name = "frontend"
+globs = ["*.tsx", "*.jsx", "*.css", "*.scss", "*.html", "*.vue", "*.svelte"]
+skills = ["design-taste-frontend"]
+checks = ["playwright_screens"]
+
+[[rule]]
+name = "animacion"
+globs = ["*animation*", "*motion*"]
+skills = ["review-animations"]
+
+[[rule]]
+name = "hyperframes"
+classes = ["video"]
+skills = ["hyperframes"]
+
+[[rule]]
+name = "figma"
+goal_contains = ["figma.com/"]
+mcp = ["figma"]

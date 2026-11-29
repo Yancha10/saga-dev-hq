@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hq.quota/1",
+  "title": "Instantánea de cuota de un proveedor",
+  "type": "object",
+  "required": ["provider", "observed_at", "source", "windows"],
+  "properties": {
+    "provider": {"enum": ["codex", "claude", "gemini"]},
+    "observed_at": {"type": "string", "format": "date-time"},
+    "source": {"enum": ["official", "derived", "manual", "unknown"]},
+    "windows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["scope", "used_pct"],
+        "properties": {
+          "scope": {"type": "string", "pattern": "^(all|model:.+|bucket:.+)$"},
+          "window_min": {"type": ["integer", "null"]},
+          "used_pct": {"type": ["number", "null"], "minimum": 0, "maximum": 100},
+          "resets_at": {"type": ["string", "null"], "format": "date-time"}
+        }
+      }
+    },
+    "blocked_until": {"type": ["string", "null"], "format": "date-time"},
+    "evidence": {"type": "string"}
+  }
+}

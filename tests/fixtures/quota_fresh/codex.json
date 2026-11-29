@@ -1,0 +1,4 @@
+{"provider": "codex", "observed_at": "2026-11-29T10:00:00Z", "source": "official",
+ "windows": [{"scope": "all", "window_min": 300, "used_pct": 31, "resets_at": "2026-11-29T13:00:00Z"},
+             {"scope": "all", "window_min": 10080, "used_pct": 40, "resets_at": "2026-12-03T00:00:00Z"}],
+ "blocked_until": null, "evidence": "app-server rateLimits/read"}
