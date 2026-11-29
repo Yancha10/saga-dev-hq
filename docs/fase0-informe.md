@@ -8,7 +8,7 @@ Diagnóstico de solo lectura del MacBook Pro M1 (16 GB, macOS 27.3). Fija las ve
 | --- | --- | --- |
 | Codex CLI | 0.171.0, sesión de ChatGPT | `exec --json`, `--output-schema`, `--sandbox` y `review` disponibles |
 | Codex App Server | `account/rateLimits/read`, `/updated`, `account/usage/read`, `account/read` y `rateLimitsByLimitId` en el schema | Lectura oficial de cuotas en Fase 2 |
-| Claude Code | 2.1.330, `authMethod=claude.ai` (plan Pro) | `-p`, `--output-format`, `--permission-mode`, listas de herramientas, `auth status` |
+| Claude Code | 2.1.330, `authMethod=claude.ai` (suscripción) | `-p`, `--output-format`, `--permission-mode`, listas de herramientas, `auth status` |
 | Facturación | Ninguna variable de API en entorno, `launchctl` ni archivos de shell | Guard en verde |
 | MCP | Figma y Playwright en Codex y Claude | Skills y checks visuales |
 | Herramientas | git 2.52, gh 2.106, Node 24.18, Python 3.13, sqlite3, jq, Playwright 1.65.1 | Base del paquete |
@@ -26,13 +26,13 @@ Diagnóstico de solo lectura del MacBook Pro M1 (16 GB, macOS 27.3). Fija las ve
 - Cinco Pythons (python.org 3.14, Homebrew 3.10, 3.11 y 3.13, y pyenv): ordenar sin romper nada.
 - Firma de commits sin configurar. Decisión: Touch ID.
 
-## Limpieza previa del Mac
+## Preparación del Mac
 
-De 1 GB a 23 GB libres. Antivirus de McAfee desactivado (VPN activa), G Hub, RightSight, Zoom, Office y Chrome Remote Desktop retirados, y unos 30 GB de cachés y restos eliminados.
+Se liberó espacio en disco (de 1 GB a más de 20 GB libres) y se retiraron servicios de fondo innecesarios antes de empezar.
 
-## Decisiones de Dani
+## Decisiones del propietario
 
-- Claude Pro. Opus queda desactivado en las reglas (`opus_available = false`) hasta comprobarlo.
+- Plan de Claude sin Opus confirmado en Claude Code: Opus queda desactivado en las reglas (`opus_available = false`) hasta comprobarlo.
 - Firma con Touch ID.
 - Créditos extra apagados en ChatGPT y Claude.
 - Repo piloto: este mismo (`saga-dev-hq`).

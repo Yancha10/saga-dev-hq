@@ -2,7 +2,7 @@
 
 # Saga Dev HQ — Especificación definitiva v1.1
 
-Nov 26, 2026 · @Dani
+Nov 26, 2026
 
 ## Decisión
 
@@ -502,7 +502,6 @@ Cada fase termina con criterios medibles. No se pasa a la siguiente sin cumplirl
 - **Facturación de `claude -p`:** hoy cuenta contra tu suscripción y el cambio está pausado, pero puede reactivarse; de ahí el guard.
 - **Límites por modelo de Claude:** las fuentes se contradicen; usa tu pantalla de Uso como referencia.
 - **Términos de Gemini vigentes:** la regla del EEE está en versiones de 2025; hay una de marzo de 2026 sin revisar a fondo, y la página de precios dice otra cosa. Ver la sección de cuotas.
-- **Plan de Claude:** no sé si tienes Pro o Max, y cambia qué modelos y límites aplican.
 
 Sobre la Pi, también pendiente de verificar:
 
