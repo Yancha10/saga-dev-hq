@@ -156,6 +156,7 @@ class Runner:
             raise RunError(EXIT_ABORT, f"ya existe un worktree para esta tarea: {self.wt}. Bórralo con "
                                        f"`git worktree remove {self.wt}` si quieres repetirla.")
         self.base = _git(self.repo, "rev-parse", "HEAD").strip()
+        self.base_branch = _git(self.repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
         self.wt.parent.mkdir(parents=True, exist_ok=True)
         _git(self.repo, "worktree", "add", "-b", self.branch, str(self.wt), self.base)
         self.event("worktree", branch=self.branch, base=self.base)
@@ -265,7 +266,7 @@ class Runner:
         if not shutil.which("gh", path=self.base_env.get("PATH")):
             return None
         body = summary + "\n\n_Generado por Saga Dev HQ. Revisa y fusiona tú._"
-        r = subprocess.run(["gh", "pr", "create", "--draft", "--head", self.branch, "--title",
+        r = subprocess.run(["gh", "pr", "create", "--draft", "--head", self.branch, "--base", self.base_branch, "--title",
                             f"HQ: {self.plan['goal'][:70]}", "--body", body], cwd=self.wt,
                            capture_output=True, text=True, env=self.base_env)
         return r.stdout.strip() if r.returncode == 0 else None
