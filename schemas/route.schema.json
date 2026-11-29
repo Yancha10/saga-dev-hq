@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hq.route/1",
+  "title": "route.json (salida de hq route)",
+  "type": "object",
+  "required": ["schema", "dry_run", "generated_at", "profile", "policy_hash", "plan_hash", "decision", "approvals", "billing", "subtasks"],
+  "properties": {
+    "schema": {"const": "hq.route/1"},
+    "dry_run": {"type": "boolean"},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "profile": {"enum": ["eco", "auto", "turbo", "premium"]},
+    "policy_hash": {"type": "string"},
+    "plan_hash": {"type": "string"},
+    "goal": {"type": "string"},
+    "parallel": {"type": "integer", "minimum": 1},
+    "decision": {"enum": ["proceed", "ask", "abort"]},
+    "approvals": {"type": "array", "items": {"type": "string"}},
+    "billing": {"type": "array", "items": {"type": "object", "required": ["where", "what", "severity"]}},
+    "subtasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "risk", "implementer", "reviewer", "skills", "mcp", "checks", "attempts", "decision", "reasons", "quota_evidence"],
+        "properties": {
+          "implementer": {"type": "object", "required": ["agent", "effort"]},
+          "reviewer": {"type": ["object", "null"]},
+          "decision": {"enum": ["proceed", "ask", "abort"]},
+          "reasons": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
+  }
+}

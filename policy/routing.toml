@@ -1,0 +1,37 @@
+# Clases de subtarea. Codex implementa todo; Claude revisa según el perfil.
+# min_risk sube el riesgo mínimo de la clase; checks son los que HQ exigirá en Fase 3.
+
+[classes.ui]
+min_risk = "low"
+checks = ["tests", "lint", "playwright_screens"]
+
+[classes.logic]
+min_risk = "low"
+checks = ["tests", "lint", "types"]
+
+[classes.refactor]
+min_risk = "medium"
+checks = ["tests", "lint", "types"]
+
+[classes.test]
+min_risk = "low"
+checks = ["tests"]
+
+[classes.docs]
+min_risk = "low"
+checks = []
+
+[classes.research]
+min_risk = "low"
+checks = []
+
+[classes.video]
+min_risk = "low"
+checks = ["hyperframes_check"]
+
+[classes.infra]
+min_risk = "medium"
+checks = ["tests"]
+
+[limits]
+files_for_medium = 15       # más archivos previstos => riesgo al menos medio

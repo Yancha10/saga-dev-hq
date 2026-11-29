@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+state/
+route.json
+plan.json
+.DS_Store

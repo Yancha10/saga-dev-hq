@@ -1,0 +1,62 @@
+# Perfiles operativos de Saga Dev HQ (spec v1.1, sección "Perfiles operativos").
+# Ningún perfil puede activar facturación adicional: eso lo impide el guard, no el perfil.
+
+default = "auto"
+
+# Identificadores de modelo. Se fijan tras verificar tu versión (Fase 0 / Fase 3).
+# Vacío = el agente usa su propio valor por defecto.
+[models.codex]
+model = ""                 # tu config actual: gpt-6.1-sol; HQ lo fijará por llamada en Fase 3
+
+[models.claude]
+review = "sonnet"
+premium = "opus"
+opus_available = false     # Claude Pro: confirmar en /model antes de ponerlo a true
+
+[profiles.eco]
+priority = "cuota"
+effort = { low = "low", medium = "medium", high = "medium" }
+review = "high_only"        # Claude solo revisa riesgo alto
+opus = "never"
+parallel = 1
+attempts = 1
+stop_threshold = 60
+on_unknown = "abort"
+gemini = false
+skip_review_low_small = true
+
+[profiles.auto]
+priority = "equilibrio"
+effort = { low = "medium", medium = "medium", high = "high" }
+review = "medium_up"        # Sonnet revisa riesgo medio o alto
+opus = "ask"                # escalar a Opus solo con tu aprobación
+parallel = 2
+attempts = 2
+stop_threshold = 80
+on_unknown = "ask"
+gemini = false              # segunda opinión opcional; adaptador desactivado
+skip_review_low_small = true
+
+[profiles.turbo]
+priority = "velocidad"
+effort = { low = "medium", medium = "medium", high = "medium" }
+review = "medium_up"
+opus = "never"
+parallel = 4
+attempts = 2
+stop_threshold = 90
+on_unknown = "abort"
+gemini = false
+skip_review_low_small = true
+
+[profiles.premium]
+priority = "calidad"
+effort = { low = "high", medium = "high", high = "high" }
+review = "all"
+opus = "rule"               # Opus en riesgo alto si está disponible y con cuota sana
+parallel = 2
+attempts = 2
+stop_threshold = 85
+on_unknown = "ask"
+gemini = false
+skip_review_low_small = false
