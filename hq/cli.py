@@ -160,7 +160,7 @@ def cmd_run(a) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    prog = "jarvis" if Path(sys.argv[0]).name.startswith("jarvis") else "hq"
+    prog = os.environ.get("HQ_PROG") or ("jarvis" if Path(sys.argv[0]).name.startswith("jarvis") else "hq")
     ap = argparse.ArgumentParser(prog=prog, description="Jarvis · Saga Dev HQ: planifica, enruta y ejecuta tareas con Codex y Claude")
     ap.add_argument("--version", action="version", version=f"hq {__version__}")
     ap.add_argument("--policy-dir", default=None, help="carpeta de políticas (por defecto ./policy del paquete)")
