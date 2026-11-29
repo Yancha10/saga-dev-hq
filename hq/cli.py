@@ -149,7 +149,8 @@ def cmd_run(a) -> int:
     from .run import Runner, RunError
     try:
         r = Runner(Path(a.plan), hq_home(), profile=a.profile, push=not a.no_push,
-                   policy_dir=Path(a.policy_dir) if a.policy_dir else None, timeout=a.timeout)
+                   policy_dir=Path(a.policy_dir) if a.policy_dir else None, timeout=a.timeout,
+                   wait_minutes=a.wait)
         return r.execute()
     except RunError as e:
         print(f"Parado: {e}", file=sys.stderr)
@@ -200,6 +201,8 @@ def main(argv: list[str] | None = None) -> int:
     rn.add_argument("--profile", choices=["eco", "auto", "turbo", "premium"])
     rn.add_argument("--no-push", action="store_true", help="no sube la rama ni abre PR")
     rn.add_argument("--timeout", type=int, default=1800, help="segundos máximos por llamada a Codex")
+    rn.add_argument("--wait", type=float, default=60,
+                    help="minutos que Jarvis espera tu aprobación desde el iPhone antes de rendirse (0 = no esperar)")
     rn.set_defaults(fn=cmd_run)
 
     sa = sub.add_parser("ssh-approve", help="(uso interno) orden forzada de la llave del iPhone")

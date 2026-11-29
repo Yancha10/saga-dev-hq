@@ -72,7 +72,7 @@ class Runner:
     def __init__(self, plan_path: Path, hq_home: Path, *, profile: str | None = None, codex: str = "codex",
                  claude: str = "claude", push: bool = True, policy_dir: Path | None = None,
                  timeout: int = 1800, say=print, env: dict | None = None, billing_commands: bool = True,
-                 skill_index: dict | None = None):
+                 skill_index: dict | None = None, wait_minutes: float = 0, poll_seconds: float = 10):
         self.plan_path = plan_path.resolve()
         self.repo = Path(_git(self.plan_path.parent, "rev-parse", "--show-toplevel").strip())
         self.home = hq_home
@@ -86,6 +86,8 @@ class Runner:
         self.events: list[dict] = []
         self.billing_commands = billing_commands
         self.skill_index = skill_index
+        self.wait_minutes = wait_minutes
+        self.poll_seconds = poll_seconds
 
     # --- utilidades ---------------------------------------------------------
     def event(self, kind: str, **data):
@@ -147,6 +149,23 @@ class Runner:
         state_file.write_text(json.dumps({"id": req["id"]}))
         self.event("approval_requested", id=req["id"], summary=summary)
         return req["id"]
+
+    def wait_for(self, pid: str) -> str | None:
+        """Espera a que decidas desde el iPhone y sigue sola. Devuelve el id si se acaba el tiempo."""
+        import time
+        store = Store(self.home / "state/approvals")
+        h = self.plan["plan_hash"]
+        self.say(f"Jarvis: necesito tu aprobación ({'; '.join(self.route['approvals'])}).\n"
+                 f"Desde el iPhone (Termius → Jarvis): aprobar {pid}. Te espero {self.wait_minutes:g} min.")
+        deadline = time.monotonic() + self.wait_minutes * 60
+        while time.monotonic() < deadline:
+            st = store.status(pid, h)
+            if st != "pending":
+                return self.approval_gate()
+            if not any(r["id"] == pid for r in store.list_pending()):
+                break
+            time.sleep(self.poll_seconds)
+        return pid
 
     # --- 3: worktree ----------------------------------------------------------
     def worktree(self) -> Path:
@@ -295,6 +314,8 @@ class Runner:
         t0 = datetime.now(timezone.utc)
         self.prepare()
         pid = self.approval_gate()
+        if pid and self.wait_minutes > 0:
+            pid = self.wait_for(pid)
         if pid:
             self.say(f"Necesito tu aprobación antes de empezar: {'; '.join(self.route['approvals'])}\n"
                      f"Desde el iPhone (Termius → Jarvis): aprobar {pid}\n"

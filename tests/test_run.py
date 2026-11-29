@@ -169,6 +169,42 @@ class RunTest(unittest.TestCase):
         self.assertEqual(Store(self.home / "state/approvals").status(pid, json.loads(
             next((self.home / "runs").glob("*/plan.json")).read_text())["plan_hash"]), "consumed")
 
+    def test_espera_la_aprobacion_y_sigue_sola(self):
+        import threading, time
+        self.quota_ok()
+        st = sub("s1", "logic", "medium")
+        r = self.runner(st, profile="auto")
+        r.wait_minutes, r.poll_seconds = 1, 0.1
+
+        def aprobar_desde_el_movil():
+            for _ in range(100):
+                f = list((self.home / "runs").glob("*/approval.json"))
+                if f:
+                    Store(self.home / "state/approvals").decide(json.loads(f[0].read_text())["id"], True, "iphone", "ssh")
+                    return
+                time.sleep(0.05)
+        threading.Thread(target=aprobar_desde_el_movil).start()
+        self.assertEqual(r.execute(), EXIT_OK, "\n".join(self.out))
+        self.assertTrue(any("Te espero" in o for o in self.out))
+
+    def test_espera_y_rechazo(self):
+        import threading, time
+        self.quota_ok()
+        r = self.runner(sub("s1", "logic", "medium"), profile="auto")
+        r.wait_minutes, r.poll_seconds = 1, 0.1
+
+        def rechazar():
+            for _ in range(100):
+                f = list((self.home / "runs").glob("*/approval.json"))
+                if f:
+                    Store(self.home / "state/approvals").decide(json.loads(f[0].read_text())["id"], False, "iphone", "ssh")
+                    return
+                time.sleep(0.05)
+        threading.Thread(target=rechazar).start()
+        with self.assertRaises(RunError) as e:
+            r.execute()
+        self.assertIn("rechazaste", str(e.exception))
+
     def test_revision_pide_cambios(self):
         self.quota_ok()
         (self.bin / "verdict").write_text("changes")
