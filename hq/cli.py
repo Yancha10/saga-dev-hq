@@ -294,6 +294,15 @@ def cmd_cola(a) -> int:
     return 0
 
 
+def cmd_estado(a) -> int:
+    from .estado import text
+    print(text(hq_home(), a.n))
+    pend = _approvals_store().list_pending()
+    if pend:
+        print(f"\n{len(pend)} pendiente(s) de tu aprobación: jarvis approvals list")
+    return 0
+
+
 def cmd_pi(a) -> int:
     from . import pi_admin
     if a.action == "ssh-key":
@@ -364,6 +373,10 @@ def main(argv: list[str] | None = None) -> int:
     pd.add_argument("--no-push", action="store_true")
     pd.add_argument("--wait", type=float, default=60)
     pd.set_defaults(fn=cmd_pide)
+
+    es = sub.add_parser("estado", help="últimas tareas de Jarvis, su resultado y su PR")
+    es.add_argument("-n", type=int, default=8)
+    es.set_defaults(fn=cmd_estado)
 
     nv = sub.add_parser("avisos", help="avisos al iPhone por ntfy: activar, probar, estado")
     nv.add_argument("action", nargs="?", choices=["activar", "probar", "estado"], default="estado")

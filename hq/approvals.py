@@ -184,7 +184,7 @@ class Store:
 
 
 # --- canal SSH ---------------------------------------------------------------
-HELP = ("Órdenes: aprobar | rechazar (si solo hay una) · aprobar <id> · rechazar <id> · pendientes · salir")
+HELP = ("Órdenes: aprobar | rechazar (si solo hay una) · aprobar <id> · rechazar <id> · pendientes · estado · salir")
 
 
 def ssh_command(store: Store, key_label: str, original: str | None, now: datetime | None = None) -> tuple[int, str]:
@@ -196,6 +196,9 @@ def ssh_command(store: Store, key_label: str, original: str | None, now: datetim
     except ValueError:
         return 2, HELP
     verb = parts[0].lower() if parts else "pendientes"
+    if verb == "estado" and len(parts) == 1:
+        from .estado import text
+        return 0, text(store.root.parent.parent)
     try:
         if verb in ("pendientes", "list", "ls") and len(parts) == 1:
             reqs = store.list_pending(now)
@@ -231,6 +234,8 @@ def interactive(store: Store, key_label: str, read=input, write=print, max_cmds:
     code, text = ssh_command(store, key_label, "pendientes")
     write(text)
     if "no hay nada" in text:
+        from .estado import text as estado
+        write("\n" + estado(store.root.parent.parent, limit=5))
         return code
     for _ in range(max_cmds):
         try:

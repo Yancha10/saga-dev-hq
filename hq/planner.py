@@ -118,7 +118,7 @@ def propose(request: str, repo: Path, pol: Policy, skills: list[str], codex: str
         out = Path(d) / "plan.json"
         prompt = PROMPT.format(request=request, skills=", ".join(sorted(skills)) or "(ninguna)",
                                files=repo_files(repo)) + extra
-        cmd = [codex, "exec", "-C", str(repo), "-s", "read-only", "--json", "--ephemeral",
+        cmd = [codex, "exec", "-C", str(repo), "-s", "read-only", "--json",
                "--output-schema", str(schema), "-o", str(out),
                "-c", "approval_policy=\"never\"", "-c", "model_reasoning_effort=\"medium\"", "-"]
         log = (log_dir or Path(d)) / "planner.jsonl"
