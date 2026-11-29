@@ -56,6 +56,8 @@ Reglas del plan:
 - goal: una frase clara en español con el resultado esperado.
 - summary: 2-4 frases en español con el enfoque y lo que NO se va a tocar.
 - Divide en el mínimo de subtareas útiles (1 a 5). id: s1, s2… Cada una debe poder hacerse y comprobarse sola.
+- title: máximo 8 palabras. Los detalles van en summary, no en el título.
+- Pon los tests junto al código que prueban (misma subtarea), salvo que la petición sea solo de tests.
 - class: ui, logic, refactor, test, docs, research, video o infra.
 - risk: low (cambio pequeño y localizado), medium (lógica, varios archivos, comportamiento visible),
   high (datos, seguridad, despliegue, dependencias, CI, migraciones).
