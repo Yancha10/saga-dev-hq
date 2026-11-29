@@ -108,8 +108,11 @@ def _approvals_store():
 
 
 def cmd_ssh_approve(a) -> int:
-    from .approvals import ssh_command
-    code, text = ssh_command(_approvals_store(), a.key, os.environ.get("SSH_ORIGINAL_COMMAND"))
+    from .approvals import interactive, ssh_command
+    original = os.environ.get("SSH_ORIGINAL_COMMAND")
+    if not original and sys.stdin.isatty():
+        return interactive(_approvals_store(), a.key)
+    code, text = ssh_command(_approvals_store(), a.key, original)
     print(text)
     return code
 

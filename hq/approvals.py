@@ -182,6 +182,24 @@ def ssh_command(store: Store, key_label: str, original: str | None, now: datetim
     return 2, HELP
 
 
+def interactive(store: Store, key_label: str, read=input, write=print, max_cmds: int = 10) -> int:
+    """Sesión corta para Termius: enseña lo pendiente y acepta unas pocas órdenes."""
+    code, text = ssh_command(store, key_label, "pendientes")
+    write(text)
+    if text.startswith("No hay nada"):
+        return code
+    for _ in range(max_cmds):
+        try:
+            line = read("\nhq> ").strip()
+        except EOFError:
+            break
+        if line.lower() in ("", "salir", "exit", "q"):
+            break
+        code, text = ssh_command(store, key_label, line)
+        write(text)
+    return 0
+
+
 def parse_pubkey(text: str) -> tuple[str, str]:
     parts = text.strip().split()
     if len(parts) < 2 or parts[0] not in _KEYTYPES or not re.fullmatch(r"[A-Za-z0-9+/=]+", parts[1]):
@@ -197,7 +215,7 @@ def authorized_line(pubkey: str, label: str, python: str, repo: Path) -> str:
         if '"' in v or "\\" in v or "\n" in v:
             raise ApprovalError("ruta con caracteres no admitidos")
     cmd = f"PYTHONPATH={shlex.quote(str(repo))} {shlex.quote(python)} -m hq ssh-approve --key {label}"
-    return f'restrict,command="{cmd}" {ktype} {kdata} saga-hq-{label}'
+    return f'restrict,pty,command="{cmd}" {ktype} {kdata} saga-hq-{label}'
 
 
 def install_key(authorized_keys: Path, line: str) -> str:

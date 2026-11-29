@@ -59,9 +59,18 @@ class ApprovalsTest(unittest.TestCase):
         with self.assertRaises(ap.ApprovalError):
             self.store.verify()
 
+    def test_sesion_interactiva(self):
+        r = self.store.request("s4", H, "dependencia nueva", now=None)
+        out, lines = [], iter([f"aprobar {r['id']}", "bash -i", "salir"])
+        ap.interactive(self.store, "iphone", read=lambda _p: next(lines), write=out.append)
+        self.assertIn(r["id"], out[0])
+        self.assertTrue(out[1].startswith("Aprobada"))
+        self.assertIn("Órdenes", out[2])
+        self.assertEqual(self.store.status(r["id"], H), "approved")
+
     def test_linea_authorized_keys(self):
         line = ap.authorized_line(PUB, "iphone", "/opt/homebrew/bin/python3.13", Path("/Users/d/SagaDevHQ/saga-dev-hq"))
-        self.assertTrue(line.startswith('restrict,command="PYTHONPATH=/Users/d/SagaDevHQ/saga-dev-hq '))
+        self.assertTrue(line.startswith('restrict,pty,command="PYTHONPATH=/Users/d/SagaDevHQ/saga-dev-hq '))
         self.assertIn("ssh-approve --key iphone", line)
         self.assertTrue(line.endswith("saga-hq-iphone"))
         for bad in ["ssh-rsa AAAA x", "hola", 'ecdsa-sha2-nistp256 AAA"; rm x']:
