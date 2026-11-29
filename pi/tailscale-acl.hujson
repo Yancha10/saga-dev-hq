@@ -1,0 +1,22 @@
+// Jarvis · reglas de acceso de la tailnet (spec: Tailscale en P0).
+// Pégalas en la consola de Tailscale → Access controls, sustituyendo las reglas por defecto.
+// Etiquetas: el Mac y la Pi se etiquetan desde la consola (Machines → ⋯ → Edit ACL tags).
+{
+  "tagOwners": {
+    "tag:mac": ["autogroup:admin"],
+    "tag:pi":  ["autogroup:admin"],
+  },
+  "acls": [
+    // iPhone (tus dispositivos sin etiqueta) → Mac: solo SSH para aprobar.
+    {"action": "accept", "src": ["autogroup:member"], "dst": ["tag:mac:22"]},
+    // iPhone → Pi: avisos de ntfy y previews por HTTPS.
+    {"action": "accept", "src": ["autogroup:member"], "dst": ["tag:pi:443"]},
+    // Mac → Pi: cola y avisos (HTTPS de tailscale serve) y SSH de administración.
+    {"action": "accept", "src": ["tag:mac"], "dst": ["tag:pi:443", "tag:pi:22"]},
+    // Nada más: la Pi no puede abrir conexiones al Mac ni al iPhone.
+  ],
+  "tests": [
+    {"src": "tag:pi",  "deny":   ["tag:mac:22", "tag:mac:443"]},
+    {"src": "tag:mac", "accept": ["tag:pi:443"]},
+  ],
+}

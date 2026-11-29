@@ -188,6 +188,18 @@ def cmd_run(a) -> int:
         return 2
 
 
+def cmd_pi(a) -> int:
+    from . import pi_admin
+    if a.action == "ssh-key":
+        print("Pega esta clave en Raspberry Pi Imager (Servicios → SSH con clave pública):\n")
+        print(pi_admin.ssh_key(Path.home()))
+    else:
+        entry = pi_admin.token(hq_home(), a.device)
+        print("Añade esto a /srv/hq/etc/tokens.json en la Pi (es solo el sha256; el token se queda en el Mac):\n")
+        print(pi_admin.tokens_json(entry))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(line_buffering=True)
@@ -236,6 +248,11 @@ def main(argv: list[str] | None = None) -> int:
     rn.add_argument("--wait", type=float, default=60,
                     help="minutos que Jarvis espera tu aprobación desde el iPhone antes de rendirse (0 = no esperar)")
     rn.set_defaults(fn=cmd_run)
+
+    pp = sub.add_parser("pi", help="preparar la Raspberry Pi: llave SSH y token de la cola")
+    pp.add_argument("action", choices=["ssh-key", "token"])
+    pp.add_argument("device", nargs="?", default="mac")
+    pp.set_defaults(fn=cmd_pi)
 
     sa = sub.add_parser("ssh-approve", help="(uso interno) orden forzada de la llave del iPhone")
     sa.add_argument("--key", required=True)
