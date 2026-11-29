@@ -5,3 +5,6 @@ state/
 route.json
 plan.json
 .DS_Store
+
+# Planes locales de Jarvis (no se versionan)
+.hq/plans/

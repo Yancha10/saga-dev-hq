@@ -34,6 +34,23 @@ python3 -m hq quota
 
 `hq route` devuelve 0 si puede seguir, 10 si necesita tu decisión y 11 si se detendría.
 
+## Jarvis
+
+`jarvis` es el nombre del asistente y del comando (en el Mac: `/opt/homebrew/bin/jarvis`).
+
+| Orden | Qué hace |
+| --- | --- |
+| `jarvis run PLAN.md` | Ejecuta el plan: rama `hq/*`, Codex, checks, revisión de Claude, PR en borrador. Si necesita aprobación, espera hasta 60 min (`--wait`) y sigue solo cuando apruebas. |
+| `jarvis route PLAN.md --dry-run` | Explica qué haría, sin lanzar nada ni gastar cuota. |
+| `jarvis quota [refresh]` | Estado de las cuotas de Codex y Claude. |
+| `jarvis approvals [list|aprobar <id>|rechazar <id>|verify]` | Aprobaciones. En el Mac, `aprobar` firma con Touch ID. |
+| `jarvis pi ssh-key` / `jarvis pi token` | Preparar la Raspberry Pi (ver `pi/README.md`). |
+| `jarvis doctor` | Diagnóstico de solo lectura. |
+
+Desde el iPhone: Termius → **Jarvis** (Face ID) → `aprobar` si solo hay una petición, o `aprobar <id>`.
+
+Códigos de salida de `jarvis run`: 0 listo · 11 se detiene · 20 timeout · 21 bucle · 22 facturación · 30 checks fallan · 31 aprobación pendiente · 33 la revisión pide cambios.
+
 ## Cómo funciona
 
 1. **Plan.** Codex (con la skill `saga-hq`) escribe `PLAN.md`: texto libre y un bloque `hq-plan` en TOML con subtareas, clase, riesgo, archivos y skills. Ver `templates/PLAN.example.md`.
