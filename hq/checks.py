@@ -75,6 +75,10 @@ def run_all(names: list[str], wt: Path, definitions: dict[str, str], env: dict, 
     js = any(w in (definitions.get(n) or "") for n in names for w in ("npm ", "pnpm ", "yarn ", "bun ", "npx "))
     no_deps = js and (wt / "package.json").exists() and not (wt / "node_modules").exists()
     for name in names:
+        if name == "playwright_screens" and name not in definitions:
+            from . import visual
+            out.append(visual.run(wt, env, logs))
+            continue
         cmd = definitions.get(name)
         if not cmd:
             out.append({"name": name, "state": "missing", "detail": "no definido en .hq/checks.toml"})
