@@ -193,6 +193,45 @@ def cmd_run(a) -> int:
         return 2
 
 
+def cmd_pide(a) -> int:
+    from . import planner
+    from .run import Runner, RunError
+    repo = Path(a.repo or ".").resolve()
+    pol = policy.load(a.policy_dir)
+    idx = build_index()
+    request = " ".join(a.peticion).strip()
+    if not request:
+        print("Dime qué quieres: jarvis pide \"añade modo oscuro a la app\"", file=sys.stderr)
+        return 2
+    print(f"Jarvis: planificando en {repo.name}…")
+    try:
+        path, plan = planner.make_plan(request, repo, pol, sorted(idx["skills"]), profile=a.profile,
+                                       log_dir=hq_home() / "planner")
+    except planner.PlannerError as e:
+        print(f"No he podido planificar: {e}", file=sys.stderr)
+        return 12
+    print(f"Plan guardado en {path.relative_to(repo)}\n")
+    for st in plan["subtasks"]:
+        print(f"  [{st['id']}] {st['title']} — {st['class']}, riesgo {st['risk']}"
+              + (f" ({'; '.join(st['risk_reasons'])})" if st["risk_reasons"] else ""))
+    if plan.get("questions") and not a.sin_dudas:
+        print("\nAntes de seguir necesito que me aclares:")
+        for q in plan["questions"]:
+            print(f"  - {q}")
+        print(f"\nEdita el plan o repite la petición con más detalle. Para lanzarlo tal cual: jarvis run {path}")
+        return 13
+    if a.solo_plan:
+        print(f"\nPara ejecutarlo: jarvis run {path}")
+        return 0
+    print()
+    try:
+        return Runner(path, hq_home(), profile=a.profile, push=not a.no_push,
+                      policy_dir=Path(a.policy_dir) if a.policy_dir else None, wait_minutes=a.wait).execute()
+    except RunError as e:
+        print(f"Parado: {e}", file=sys.stderr)
+        return e.code
+
+
 def cmd_pi(a) -> int:
     from . import pi_admin
     if a.action == "ssh-key":
@@ -253,6 +292,16 @@ def main(argv: list[str] | None = None) -> int:
     rn.add_argument("--wait", type=float, default=60,
                     help="minutos que Jarvis espera tu aprobación desde el iPhone antes de rendirse (0 = no esperar)")
     rn.set_defaults(fn=cmd_run)
+
+    pd = sub.add_parser("pide", help="pide algo en lenguaje natural: Jarvis planifica y lo ejecuta")
+    pd.add_argument("peticion", nargs="+", help='lo que quieres, entre comillas')
+    pd.add_argument("--repo", help="repositorio (por defecto, la carpeta actual)")
+    pd.add_argument("--profile", choices=["eco", "auto", "turbo", "premium"])
+    pd.add_argument("--solo-plan", action="store_true", help="solo escribe el plan, no lo ejecuta")
+    pd.add_argument("--sin-dudas", action="store_true", help="ejecuta aunque Codex tenga dudas abiertas")
+    pd.add_argument("--no-push", action="store_true")
+    pd.add_argument("--wait", type=float, default=60)
+    pd.set_defaults(fn=cmd_pide)
 
     pp = sub.add_parser("pi", help="preparar la Raspberry Pi: llave SSH y token de la cola")
     pp.add_argument("action", choices=["ssh-key", "token"])
