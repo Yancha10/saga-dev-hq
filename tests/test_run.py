@@ -218,6 +218,14 @@ class RunTest(unittest.TestCase):
         self.assertLess(len(pk), pack.DEFAULT_CAP + 200)
 
 
+class ReviewParseTest(unittest.TestCase):
+    def test_ignora_avisos_antes_del_json(self):
+        from hq import review
+        inner = json.dumps({"verdict": "approve", "summary": "bien", "findings": []})
+        raw = "[mcp-sdk] aviso cualquiera {con llaves}\n" + json.dumps({"is_error": False, "result": inner}) + "\n"
+        self.assertEqual(review.parse(raw)["verdict"], "approve")
+
+
 class PackTest(unittest.TestCase):
     def test_sin_secretos_y_con_tope(self):
         diff = ("diff --git a/.env b/.env\n+OPENAI_API_KEY=sk-abcdefghijklmnopqrstuvwx\n"

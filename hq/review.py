@@ -45,9 +45,17 @@ def command(claude: str, model: str, effort: str | None = None) -> list[str]:
 
 def parse(raw: str) -> dict:
     """Saca el veredicto de la salida JSON de claude -p (campo `result`)."""
-    try:
-        outer = json.loads(raw)
-    except json.JSONDecodeError:
+    outer = None
+    for line in [raw] + raw.splitlines()[::-1]:  # stderr puede colarse en el log: busca la línea JSON
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            outer = json.loads(line)
+            break
+        except json.JSONDecodeError:
+            continue
+    if outer is None:
         outer = {"result": raw}
     if isinstance(outer, dict) and outer.get("is_error"):
         return {"verdict": "error", "summary": str(outer.get("result", "error de claude"))[:300], "findings": []}
