@@ -94,6 +94,8 @@ def status(snapshot: dict | None, now: datetime, threshold: float, model: str | 
     blocked = parse_ts(snapshot.get("blocked_until"))
     if blocked and blocked > now:
         return {"state": "blocked", "detail": [], "reason": f"bloqueado por límite hasta {snapshot['blocked_until']}"}
+    if model and f"model:{model}" in (snapshot.get("blocked_scopes") or []):
+        return {"state": "blocked", "detail": [], "reason": f"límite del modelo {model} alcanzado"}
     observed = parse_ts(snapshot.get("observed_at"))
     source = snapshot.get("source", "unknown")
     windows = snapshot.get("windows") or []

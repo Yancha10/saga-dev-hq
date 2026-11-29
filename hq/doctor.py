@@ -99,6 +99,10 @@ def run(home: Path | None = None) -> list[dict]:
     if idx["divergent"]:
         out.append(_check("skills divergentes", "warn", ", ".join(idx["divergent"])))
 
+    from .claude_statusline import status as sl_status
+    sl = sl_status(home, Path(__file__).resolve().parent.parent)
+    out.append(_check("status line de HQ", "ok" if sl == "instalada" else "warn", sl))
+
     free_gb = shutil.disk_usage(home).free / 1024**3
     out.append(_check("disco", "ok" if free_gb >= 20 else ("warn" if free_gb >= 10 else "fail"), f"{free_gb:.0f} GB libres"))
     return out

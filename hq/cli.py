@@ -66,11 +66,39 @@ def cmd_route(a) -> int:
 
 def cmd_quota(a) -> int:
     directory = Path(a.quota_dir) if a.quota_dir else hq_home() / "state/quota"
+    if a.action == "refresh":
+        from . import codex_quota
+        from .claude_statusline import write_atomic
+        try:
+            snap = codex_quota.to_snapshot(codex_quota.read(), quota.now_utc())
+        except codex_quota.CodexQuotaError as e:
+            print(f"codex: no se pudo leer la cuota ({e})", file=sys.stderr)
+            return 5
+        write_atomic(directory / "codex.json", snap)
+        print(f"codex: {len(snap['windows'])} ventanas guardadas en {directory / 'codex.json'}")
+        if snap["paid_credits_present"]:
+            print("  aviso: la cuenta tiene créditos de pago; HQ nunca los usará")
     snaps = quota.load_dir(directory)
     now = quota.now_utc()
     for p in quota.PROVIDERS:
         s = quota.status(snaps.get(p), now, 100.0)
         print(f"{p:7} {s['state']:8} {s['reason']}")
+    return 0
+
+
+def cmd_statusline(a) -> int:
+    from . import claude_statusline as cs
+    home = Path.home()
+    repo = Path(__file__).resolve().parent.parent
+    if a.action == "run":
+        sys.stdout.write(cs.run(sys.stdin.read(), hq_home() / "state/quota", hq_home() / "statusline-chain.json"))
+        return 0
+    if a.action == "install":
+        print(cs.install(home, hq_home(), repo))
+    elif a.action == "uninstall":
+        print(cs.uninstall(home, hq_home()))
+    else:
+        print(cs.status(home, repo))
     return 0
 
 
@@ -100,8 +128,14 @@ def main(argv: list[str] | None = None) -> int:
     r.set_defaults(fn=cmd_route)
 
     qp = sub.add_parser("quota", help="estado de las instantáneas de cuota")
+    qp.add_argument("action", nargs="?", choices=["show", "refresh"], default="show",
+                    help="refresh lee la cuota de Codex por el App Server (no gasta cuota)")
     qp.add_argument("--quota-dir", default=None)
     qp.set_defaults(fn=cmd_quota)
+
+    sl = sub.add_parser("statusline", help="(uso interno) status line de Claude encadenada")
+    sl.add_argument("action", nargs="?", choices=["run", "install", "uninstall", "status"], default="run")
+    sl.set_defaults(fn=cmd_statusline)
 
     a = ap.parse_args(argv)
     try:
