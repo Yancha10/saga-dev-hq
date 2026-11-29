@@ -122,8 +122,36 @@ def cmd_approvals(a) -> int:
     store = _approvals_store()
     try:
         if a.action == "verify":
-            n = len(store.verify())
-            print(f"Registro correcto: {n} entradas")
+            from . import signing
+            entries = store.verify()
+            signed = [e for e in entries if e.get("sig")]
+            allowed = hq_home() / "allowed_signers"
+            bad = 0
+            if signed and allowed.exists():
+                ident = allowed.read_text().split()[0]
+                bad = sum(not signing.verify(ap.signed_text(e), e["sig"], allowed, ident) for e in signed)
+            print(f"Registro correcto: {len(entries)} entradas, {len(signed)} firmadas con Touch ID"
+                  + (f", {bad} FIRMAS INVÁLIDAS" if bad else ""))
+            return 7 if bad else 0
+        elif a.action in ("aprobar", "rechazar"):
+            from . import signing
+            if not a.id:
+                print(f"Uso: jarvis approvals {a.action} <id>", file=sys.stderr)
+                return 2
+            key = signing.default_key(hq_home())
+            if not key:
+                print("No hay llave de Touch ID en ~/.saga-hq/keys", file=sys.stderr)
+                return 6
+            req = store.peek(a.id)
+            print(f"{a.action.capitalize()} {req['id']}: {req['task']} — {req['summary']}\n"
+                  "Pon el dedo en el sensor para firmar…")
+            try:
+                e = store.decide(a.id, a.action == "aprobar", "mac", "touchid",
+                                 signer=lambda t: signing.sign(t, key))
+            except signing.SignError as err:
+                print(f"No firmado: {err}", file=sys.stderr)
+                return 6
+            print(f"{'Aprobada' if e['approved'] else 'Rechazada'} y firmada con Touch ID (registro #{e['seq']})")
         elif a.action == "request":
             if not (a.task and a.plan_hash):
                 print("request necesita --task y --plan-hash", file=sys.stderr)
@@ -210,7 +238,8 @@ def main(argv: list[str] | None = None) -> int:
     sa.set_defaults(fn=cmd_ssh_approve)
 
     av = sub.add_parser("approvals", help="aprobaciones: list, request, verify, add-phone-key")
-    av.add_argument("action", nargs="?", choices=["list", "request", "verify", "add-phone-key"], default="list")
+    av.add_argument("action", nargs="?", choices=["list", "aprobar", "rechazar", "request", "verify", "add-phone-key"], default="list")
+    av.add_argument("id", nargs="?", help="id de la petición (para aprobar/rechazar)")
     av.add_argument("--task")
     av.add_argument("--plan-hash")
     av.add_argument("--summary")

@@ -88,3 +88,42 @@ class ApprovalsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SignedDecisionTest(unittest.TestCase):
+    def test_decision_firmada_guarda_la_firma_de_lo_decidido(self):
+        with tempfile.TemporaryDirectory() as d:
+            store = ap.Store(Path(d) / "approvals")
+            r = store.request("s1", H, "x", now=T0)
+            seen = []
+            e = store.decide(r["id"], True, "mac", "touchid", T0, signer=lambda t: seen.append(t) or "FIRMA")
+            self.assertEqual(e["sig"], "FIRMA")
+            self.assertEqual(seen[0], ap.signed_text(e))
+            store.verify()
+
+    def test_firma_cancelada_no_consume_la_peticion(self):
+        with tempfile.TemporaryDirectory() as d:
+            store = ap.Store(Path(d) / "approvals")
+            r = store.request("s1", H, "x", now=T0)
+
+            def cancel(_t):
+                raise RuntimeError("cancelado")
+            with self.assertRaises(RuntimeError):
+                store.decide(r["id"], True, "mac", "touchid", T0, signer=cancel)
+            self.assertEqual(store.list_pending(T0)[0]["id"], r["id"])
+            self.assertEqual(store.entries(), [])
+
+
+@unittest.skipUnless(__import__("shutil").which("ssh-keygen"), "ssh-keygen no disponible")
+class RealSignatureTest(unittest.TestCase):
+    def test_firma_y_verificacion_reales(self):
+        import subprocess
+        from hq import signing
+        with tempfile.TemporaryDirectory() as d:
+            key = Path(d) / "k"
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True)
+            allowed = Path(d) / "allowed"
+            allowed.write_text("dani " + " ".join(key.with_suffix(".pub").read_text().split()[:2]) + "\n")
+            sig = signing.sign("hola", key)
+            self.assertTrue(signing.verify("hola", sig, allowed, "dani"))
+            self.assertFalse(signing.verify("adiós", sig, allowed, "dani"))

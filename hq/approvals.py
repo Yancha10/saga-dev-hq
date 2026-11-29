@@ -49,6 +49,12 @@ def _canon(d: dict) -> bytes:
     return json.dumps(d, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
 
 
+def signed_text(record: dict) -> str:
+    """Lo que se firma: la decisión sin campos del registro (seq, prev, hash, sig)."""
+    keep = ("type", "id", "task", "plan_hash", "approved", "approver", "via", "at")
+    return _canon({k: record[k] for k in keep}).decode()
+
+
 class Store:
     def __init__(self, root: Path):
         self.root = Path(root)
@@ -125,11 +131,32 @@ class Store:
         path.unlink()
         return req
 
-    def decide(self, pid: str, approved: bool, approver: str, via: str, now: datetime | None = None) -> dict:
+    def peek(self, pid: str, now: datetime | None = None) -> dict:
         now = now or _now()
-        req = self._take(pid, now)
-        return self._append({"type": "decision", "id": pid, "task": req["task"], "plan_hash": req["plan_hash"],
-                             "approved": approved, "approver": approver, "via": via, "at": _iso(now)})
+        if not _ID.match(pid):
+            raise ApprovalError("id no válido")
+        path = self.pending / f"{pid}.json"
+        if not path.exists():
+            raise ApprovalError(f"no hay ninguna petición pendiente {pid}")
+        req = json.loads(path.read_text(encoding="utf-8"))
+        if _parse(req["expires_at"]) <= now:
+            path.unlink()
+            raise ApprovalError(f"la petición {pid} ha caducado")
+        return req
+
+    def decide(self, pid: str, approved: bool, approver: str, via: str, now: datetime | None = None,
+               signer=None) -> dict:
+        """signer(texto) -> firma; si se da, la decisión queda firmada (Touch ID en el Mac)."""
+        now = now or _now()
+        if not _ID.match(pid):
+            raise ApprovalError("id no válido")
+        req = self.peek(pid, now)
+        record = {"type": "decision", "id": pid, "task": req["task"], "plan_hash": req["plan_hash"],
+                  "approved": approved, "approver": approver, "via": via, "at": _iso(now)}
+        if signer is not None:
+            record["sig"] = signer(signed_text(record))
+        self._take(pid, now)
+        return self._append(record)
 
     # --- uso de una aprobación (una sola vez) -------------------------------
     def status(self, pid: str, plan_hash: str) -> str:
