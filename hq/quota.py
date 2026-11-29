@@ -17,6 +17,7 @@ Una cuota reiniciada NO cuenta como disponible hasta una lectura oficial posteri
 from __future__ import annotations
 
 import json
+import math
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -37,6 +38,22 @@ def parse_ts(value: str | None) -> datetime | None:
 
 def now_utc() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def reset_countdown(resets_at: str | None, now: datetime) -> str:
+    """Describe el tiempo restante sin dar por confirmada la disponibilidad."""
+    resets = parse_ts(resets_at)
+    if resets is None:
+        return "reinicio desconocido"
+    seconds = math.ceil((resets - now).total_seconds())
+    if seconds <= 0:
+        return "fecha de reinicio alcanzada"
+    parts = []
+    for unit, size in (("d", 86400), ("h", 3600), ("min", 60), ("s", 1)):
+        amount, seconds = divmod(seconds, size)
+        if amount:
+            parts.append(f"{amount} {unit}")
+    return "reinicio en " + " ".join(parts)
 
 
 def load_dir(directory: Path | None) -> dict[str, dict]:

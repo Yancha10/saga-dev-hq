@@ -83,6 +83,11 @@ def cmd_quota(a) -> int:
     for p in quota.PROVIDERS:
         s = quota.status(snaps.get(p), now, 100.0)
         print(f"{p:7} {s['state']:8} {s['reason']}")
+        for window in (snaps.get(p) or {}).get("windows") or []:
+            scope = window.get("scope", "all")
+            minutes = window.get("window_min")
+            duration = f"{minutes} min" if minutes is not None else "duración desconocida"
+            print(f"  {scope} / {duration}: {quota.reset_countdown(window.get('resets_at'), now)}")
     return 0
 
 
