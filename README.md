@@ -14,7 +14,7 @@ La especificación normativa es [`docs/hq-spec.md`](docs/hq-spec.md). Si algo de
 | `jarvis run`: rama `hq/*`, Codex, checks, revisión de Claude, PR en borrador | Hecho |
 | Aprobaciones desde el iPhone (SSH + Face ID) y en el Mac (Touch ID), registro encadenado | Hecho |
 | Protección de `main` en GitHub | Hecho |
-| Pedir tareas en lenguaje natural (Codex escribe el `PLAN.md`) | Pendiente |
+| Pedir tareas en lenguaje natural (`jarvis pide`) | Hecho |
 | Raspberry Pi P0: cola firmada, avisos, auditorías (`pi/`) | Preparado, falta el hardware |
 | Laboratorio visual y banco de pruebas (P1–P2) | Pendiente |
 
@@ -40,10 +40,14 @@ python3 -m hq quota
 
 | Orden | Qué hace |
 | --- | --- |
+| `jarvis pide "añade modo oscuro"` | Pide en lenguaje natural: Codex escribe el plan (en solo lectura), Jarvis lo valida y lo ejecuta. `--solo-plan` para revisarlo antes. |
 | `jarvis run PLAN.md` | Ejecuta el plan: rama `hq/*`, Codex, checks, revisión de Claude, PR en borrador. Si necesita aprobación, espera hasta 60 min (`--wait`) y sigue solo cuando apruebas. |
 | `jarvis route PLAN.md --dry-run` | Explica qué haría, sin lanzar nada ni gastar cuota. |
 | `jarvis quota [refresh]` | Estado de las cuotas de Codex y Claude. |
 | `jarvis approvals [list|aprobar <id>|rechazar <id>|verify]` | Aprobaciones. En el Mac, `aprobar` firma con Touch ID. |
+| `jarvis avisos activar` / `probar` | Avisos al iPhone por ntfy (aprobación pendiente, tarea lista, parada). |
+| `jarvis informe` | Resumen en Markdown de los últimos siete días. |
+| `jarvis cola encolar|enviar|recoger` | Cola de la Raspberry Pi (encolar firma con Touch ID). |
 | `jarvis pi ssh-key` / `jarvis pi token` | Preparar la Raspberry Pi (ver `pi/README.md`). |
 | `jarvis doctor` | Diagnóstico de solo lectura. |
 
