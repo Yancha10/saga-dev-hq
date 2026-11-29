@@ -8,7 +8,7 @@
     "schema": {"const": "hq.plan/1"},
     "goal": {"type": "string", "minLength": 1},
     "profile": {"enum": ["eco", "auto", "turbo", "premium", null]},
-    "plan_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{16}$"},
+    "plan_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
     "subtasks": {
       "type": "array", "minItems": 1,
       "items": {

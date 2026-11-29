@@ -41,6 +41,10 @@ def _parse(s: str) -> datetime:
     return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
 
 
+def _short(h: str) -> str:
+    return h.removeprefix("sha256:")[:8]
+
+
 def _canon(d: dict) -> bytes:
     return json.dumps(d, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
 
@@ -84,7 +88,7 @@ class Store:
 
     # --- peticiones pendientes ----------------------------------------------
     def request(self, task: str, plan_hash: str, summary: str, ttl_hours: int = 24, now: datetime | None = None) -> dict:
-        if not re.fullmatch(r"[0-9a-f]{64}", plan_hash):
+        if not re.fullmatch(r"(sha256:)?[0-9a-f]{64}", plan_hash):
             raise ApprovalError("plan_hash debe ser sha256 en hexadecimal")
         now = now or _now()
         self.pending.mkdir(parents=True, exist_ok=True)
@@ -171,12 +175,12 @@ def ssh_command(store: Store, key_label: str, original: str | None, now: datetim
             reqs = store.list_pending(now)
             if not reqs:
                 return 0, "No hay nada pendiente de aprobar."
-            lines = [f"{r['id']}  {r['task']}: {r['summary']}  (plan {r['plan_hash'][:8]})" for r in reqs]
+            lines = [f"{r['id']}  {r['task']}: {r['summary']}  (plan {_short(r['plan_hash'])})" for r in reqs]
             return 0, "\n".join(lines) + "\n\n" + HELP
         if verb in ("aprobar", "rechazar") and len(parts) == 2:
             e = store.decide(parts[1].lower(), verb == "aprobar", key_label, "ssh", now)
             word = "Aprobada" if e["approved"] else "Rechazada"
-            return 0, f"{word}: {e['task']} (plan {e['plan_hash'][:8]}), registro #{e['seq']}"
+            return 0, f"{word}: {e['task']} (plan {_short(e['plan_hash'])}), registro #{e['seq']}"
     except ApprovalError as err:
         return 1, f"No hecho: {err}"
     return 2, HELP

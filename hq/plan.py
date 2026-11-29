@@ -141,7 +141,7 @@ def check(text: str, pol: Policy) -> dict:
         "schema": "hq.plan/1",
         "goal": str(task["goal"]).strip(),
         "profile": profile,
-        "plan_hash": "sha256:" + hashlib.sha256(text.encode()).hexdigest()[:16],
+        "plan_hash": "sha256:" + hashlib.sha256(text.encode()).hexdigest(),
         "subtasks": out_subtasks,
     }
 

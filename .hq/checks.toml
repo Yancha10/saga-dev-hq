@@ -1,0 +1,3 @@
+# Cómo se ejecuta cada check que pide HQ en este repo
+[checks]
+tests = "python3.13 -B -m unittest discover -s tests -q"

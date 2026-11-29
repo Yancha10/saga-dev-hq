@@ -45,7 +45,7 @@ def cmd_plan_check(a) -> int:
 
 def cmd_route(a) -> int:
     if not a.dry_run:
-        print("La ejecución real llega en la Fase 3. Usa --dry-run.", file=sys.stderr)
+        print("Para ejecutar de verdad usa `hq run PLAN.md`; `hq route` solo hace --dry-run.", file=sys.stderr)
         return 3
     pol = policy.load(a.policy_dir)
     try:
@@ -145,6 +145,20 @@ def cmd_approvals(a) -> int:
     return 0
 
 
+def cmd_run(a) -> int:
+    from .run import Runner, RunError
+    try:
+        r = Runner(Path(a.plan), hq_home(), profile=a.profile, push=not a.no_push,
+                   policy_dir=Path(a.policy_dir) if a.policy_dir else None, timeout=a.timeout)
+        return r.execute()
+    except RunError as e:
+        print(f"Parado: {e}", file=sys.stderr)
+        return e.code
+    except PlanError as e:
+        print("PLAN inválido:", *(f"  - {x}" for x in e.errors), sep="\n", file=sys.stderr)
+        return 2
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="hq", description="Saga Dev HQ — Fase 1 (sin ejecución de agentes)")
     ap.add_argument("--version", action="version", version=f"hq {__version__}")
@@ -179,6 +193,13 @@ def main(argv: list[str] | None = None) -> int:
     sl = sub.add_parser("statusline", help="(uso interno) status line de Claude encadenada")
     sl.add_argument("action", nargs="?", choices=["run", "install", "uninstall", "status"], default="run")
     sl.set_defaults(fn=cmd_statusline)
+
+    rn = sub.add_parser("run", help="ejecución supervisada: rama hq/*, Codex, checks, revisión, PR en borrador")
+    rn.add_argument("plan")
+    rn.add_argument("--profile", choices=["eco", "auto", "turbo", "premium"])
+    rn.add_argument("--no-push", action="store_true", help="no sube la rama ni abre PR")
+    rn.add_argument("--timeout", type=int, default=1800, help="segundos máximos por llamada a Codex")
+    rn.set_defaults(fn=cmd_run)
 
     sa = sub.add_parser("ssh-approve", help="(uso interno) orden forzada de la llave del iPhone")
     sa.add_argument("--key", required=True)
