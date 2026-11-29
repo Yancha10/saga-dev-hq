@@ -76,6 +76,25 @@ def start_server(wt: Path, script: str, env: dict, log: Path, wait: float = 60) 
     raise RuntimeError("el servidor de desarrollo no arrancó o no mostró su URL")
 
 
+def serve_static(root: Path, env: dict, log: Path) -> tuple[subprocess.Popen, str]:
+    import socket
+    import sys
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    out = open(log, "w")
+    p = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1", "--directory",
+                          str(root)], stdout=out, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+    for _ in range(50):
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+                return p, f"http://127.0.0.1:{port}/"
+        except OSError:
+            time.sleep(0.1)
+    stop(p)
+    raise RuntimeError("no pude servir la web estática")
+
+
 def stop(p: subprocess.Popen | None):
     if p is None or p.poll() is not None:
         return
@@ -91,7 +110,8 @@ def stop(p: subprocess.Popen | None):
 
 def shoot(chrome: str, url: str, out: Path, size: tuple[int, int], timeout: int = 60) -> bool:
     with tempfile.TemporaryDirectory() as profile:
-        cmd = [chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
+        cmd = [chrome, "--headless=new", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+               "--hide-scrollbars", "--no-first-run",
                "--no-default-browser-check", f"--user-data-dir={profile}", f"--window-size={size[0]},{size[1]}",
                "--virtual-time-budget=4000", f"--screenshot={out}", url]
         try:
@@ -117,7 +137,9 @@ def run(wt: Path, env: dict, logs: Path) -> dict:
         else:
             entry = static_entry(wt)
             if entry:
-                url = entry.resolve().as_uri()
+                # Servida por HTTP local (no file://): así cargan módulos, service workers y WebGL como en la web.
+                server, url = serve_static(entry.parent, env, logs / "static-server.log")
+                url += entry.name
         if not url:
             return {"name": "playwright_screens", "state": "missing",
                     "detail": "no encuentro cómo abrir la interfaz (ni script dev ni index.html)"}
