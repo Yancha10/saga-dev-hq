@@ -68,3 +68,13 @@ class VozTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VozStdinTest(unittest.TestCase):
+    def test_lee_lo_dictado_por_la_entrada_estandar(self):
+        import os as _os
+        r, w = _os.pipe()
+        _os.write(w, "¿Cómo van las tareas?\n".encode())
+        _os.close(w)
+        with _os.fdopen(r) as f:
+            self.assertEqual(voz.read_input(f, timeout=1), "¿Cómo van las tareas?")

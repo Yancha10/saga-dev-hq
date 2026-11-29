@@ -304,8 +304,15 @@ def cmd_estado(a) -> int:
 
 
 def cmd_voz(a) -> int:
-    from .voz import handle
-    print(handle(os.environ.get("SSH_ORIGINAL_COMMAND") or " ".join(a.texto), hq_home()))
+    from .voz import handle, read_input
+    text = os.environ.get("SSH_ORIGINAL_COMMAND") or " ".join(a.texto)
+    source = "comando"
+    if not text.strip() and not sys.stdin.isatty():
+        text, source = read_input(sys.stdin), "stdin"
+    log = hq_home() / "voz" / "ultima-entrada.txt"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text(f"{source}: {text[:300]!r}\n", encoding="utf-8")
+    print(handle(text, hq_home()))
     return 0
 
 

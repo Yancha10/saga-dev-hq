@@ -18,6 +18,23 @@ from datetime import datetime
 from pathlib import Path
 
 
+def read_input(stream, timeout: float = 3.0, limit: int = 2000) -> str:
+    """Atajos puede mandar el script por la entrada estándar en vez de como orden: se lee con tope."""
+    import select
+    data = b""
+    fd = stream.fileno()
+    end = __import__("time").monotonic() + timeout
+    while len(data) < limit:
+        left = end - __import__("time").monotonic()
+        if left <= 0 or not select.select([fd], [], [], left)[0]:
+            break
+        chunk = os.read(fd, 1024)
+        if not chunk:
+            break
+        data += chunk
+    return data.decode("utf-8", "replace").strip()
+
+
 def norm(text: str) -> str:
     t = unicodedata.normalize("NFKD", text.lower())
     return re.sub(r"\s+", " ", "".join(c for c in t if not unicodedata.combining(c))).strip(" .,!?¿¡")
