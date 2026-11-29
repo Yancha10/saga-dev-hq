@@ -16,6 +16,7 @@ La especificación normativa es [`docs/hq-spec.md`](docs/hq-spec.md). Si algo de
 | Protección de `main` en GitHub | Hecho |
 | Pedir tareas en lenguaje natural (`jarvis pide`), proyectos nuevos y voz con Siri | Hecho |
 | Comprobación visual (capturas con Chrome), Gemini para investigar, varias tareas a la vez | Hecho |
+| Gemini vía Antigravity (`agy`, sesión de Google, modo solo lectura, tope de 15 consultas al día) y `jarvis gemini "pregunta"` | Hecho |
 | Raspberry Pi P0: cola firmada, avisos, auditorías (`pi/`) | Preparado, falta el hardware |
 | Laboratorio visual y banco de pruebas (P1–P2) | Pendiente |
 

@@ -38,3 +38,8 @@ Repos de Dani en el Mac: `~/SagaDevHQ/saga-dev-hq` (Jarvis) y `~/SagaDevHQ/proye
 - No edites `policy/`, `schemas/`, `~/.saga-hq` ni las instrucciones globales: son las reglas de seguridad.
 - No fusiones PR ni toques `main`: eso lo decide Dani.
 - Nunca muestres claves, tokens ni el contenido de `auth.json`.
+
+## Preguntas de investigación
+
+Para una pregunta suelta de investigación o una segunda opinión (sin tocar código), usa
+`jarvis gemini "pregunta" --repo <carpeta>`: responde Gemini en solo lectura, con tope diario.

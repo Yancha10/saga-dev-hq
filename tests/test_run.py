@@ -224,20 +224,19 @@ class RunTest(unittest.TestCase):
 
 FAKE_GEMINI = textwrap.dedent(r'''
     #!{py}
-    import sys, json, pathlib
-    assert "--approval-mode" in sys.argv and sys.argv[sys.argv.index("--approval-mode") + 1] == "plan"
+    import sys, json, os, pathlib
+    assert "--mode" in sys.argv and sys.argv[sys.argv.index("--mode") + 1] == "plan"
+    assert "GEMINI_API_KEY" not in os.environ
     (pathlib.Path(__file__).parent / "gemini_called").write_text("1")
-    print(json.dumps({{"response": "# Conclusión\nUsa SQLite.\n\n## Fuentes\n- https://sqlite.org"}}))
+    print(json.dumps({{"status": "SUCCESS", "response": "# Conclusión\nUsa SQLite.\n\n## Fuentes\n- https://sqlite.org"}}))
 ''')
 
 
 class GeminiRunTest(RunTest):
     def setUp(self):
         super().setUp()
-        _exe(self.bin / "gemini", FAKE_GEMINI)
-        g = Path(self.env["HOME"]) / ".gemini"
-        g.mkdir()
-        (g / "oauth_creds.json").write_text("{}")
+        _exe(self.bin / "agy", FAKE_GEMINI)
+        (Path(self.env["HOME"]) / ".gemini/antigravity-cli").mkdir(parents=True)
 
     def test_investigacion_con_gemini(self):
         self.quota_ok()
@@ -248,15 +247,28 @@ class GeminiRunTest(RunTest):
         log = subprocess.run(["git", "-C", str(r.wt), "show", "--stat", "HEAD"], capture_output=True, text=True).stdout
         self.assertIn("docs/eleccion-bd.md", log)
 
-    def test_gemini_con_clave_de_api_no_se_usa(self):
+    def test_gemini_con_api_no_se_usa(self):
         self.quota_ok()
-        (Path(self.env["HOME"]) / ".gemini/settings.json").write_text(
-            json.dumps({"security": {"auth": {"selectedType": "gemini-api-key"}}}))
+        (Path(self.env["HOME"]) / ".gemini/antigravity-cli/settings.json").write_text(
+            json.dumps({"modelProvider": "gemini"}))
         (self.repo / ".hq/checks.toml").write_text("[checks]\n")
         r = self.runner(sub("s1", "research", "low", files=("src/a.py",)), profile="eco")
         r.execute()
         self.assertFalse((self.bin / "gemini_called").exists())
         self.assertTrue(any("solo la usa con tu sesión de Google" in o for o in self.out))
+
+    def test_tope_diario(self):
+        from hq import gemini
+        import datetime as dt
+        self.quota_ok()
+        hq = Path(self.env.get("HQ_HOME") or Path(self.env["HOME"]) / ".saga-hq")
+        hq.mkdir(parents=True, exist_ok=True)
+        (hq / "gemini-uso.json").write_text(json.dumps({dt.date.today().isoformat(): gemini.MAX_DIA}))
+        (self.repo / ".hq/checks.toml").write_text("[checks]\n")
+        r = self.runner(sub("s1", "research", "low", files=("src/a.py",)), profile="eco")
+        r.execute()
+        self.assertFalse((self.bin / "gemini_called").exists())
+        self.assertTrue(any("tope diario" in o for o in self.out))
 
 
 class ReviewParseTest(unittest.TestCase):
@@ -282,3 +294,10 @@ class PackTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GeminiEnvTest(unittest.TestCase):
+    def test_quita_claves_de_api(self):
+        from hq import gemini
+        env = gemini.clean_env({"PATH": "/x", "GEMINI_API_KEY": "k", "GOOGLE_API_KEY": "k"})
+        self.assertEqual(env, {"PATH": "/x"})
