@@ -102,6 +102,46 @@ def cmd_statusline(a) -> int:
     return 0
 
 
+def _approvals_store():
+    from .approvals import Store
+    return Store(hq_home() / "state/approvals")
+
+
+def cmd_ssh_approve(a) -> int:
+    from .approvals import ssh_command
+    code, text = ssh_command(_approvals_store(), a.key, os.environ.get("SSH_ORIGINAL_COMMAND"))
+    print(text)
+    return code
+
+
+def cmd_approvals(a) -> int:
+    from . import approvals as ap
+    store = _approvals_store()
+    try:
+        if a.action == "verify":
+            n = len(store.verify())
+            print(f"Registro correcto: {n} entradas")
+        elif a.action == "request":
+            if not (a.task and a.plan_hash):
+                print("request necesita --task y --plan-hash", file=sys.stderr)
+                return 2
+            r = store.request(a.task, a.plan_hash, a.summary or a.task)
+            print(f"Pendiente {r['id']}: {r['task']} (caduca {r['expires_at']})")
+        elif a.action == "add-phone-key":
+            pub = sys.stdin.read() if a.pubkey in (None, "-") else a.pubkey
+            repo = Path(__file__).resolve().parent.parent
+            line = ap.authorized_line(pub, a.label, sys.executable, repo)
+            how = ap.install_key(Path.home() / ".ssh/authorized_keys", line)
+            print(f"Llave '{a.label}' {how}; solo puede ejecutar hq ssh-approve")
+        else:
+            _, text = ap.ssh_command(store, "local", "pendientes")
+            print(text)
+    except ap.ApprovalError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 6
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="hq", description="Saga Dev HQ — Fase 1 (sin ejecución de agentes)")
     ap.add_argument("--version", action="version", version=f"hq {__version__}")
@@ -136,6 +176,19 @@ def main(argv: list[str] | None = None) -> int:
     sl = sub.add_parser("statusline", help="(uso interno) status line de Claude encadenada")
     sl.add_argument("action", nargs="?", choices=["run", "install", "uninstall", "status"], default="run")
     sl.set_defaults(fn=cmd_statusline)
+
+    sa = sub.add_parser("ssh-approve", help="(uso interno) orden forzada de la llave del iPhone")
+    sa.add_argument("--key", required=True)
+    sa.set_defaults(fn=cmd_ssh_approve)
+
+    av = sub.add_parser("approvals", help="aprobaciones: list, request, verify, add-phone-key")
+    av.add_argument("action", nargs="?", choices=["list", "request", "verify", "add-phone-key"], default="list")
+    av.add_argument("--task")
+    av.add_argument("--plan-hash")
+    av.add_argument("--summary")
+    av.add_argument("--pubkey", help="llave pública; '-' o vacío para leerla de stdin")
+    av.add_argument("--label", default="iphone")
+    av.set_defaults(fn=cmd_approvals)
 
     a = ap.parse_args(argv)
     try:

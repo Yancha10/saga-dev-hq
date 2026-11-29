@@ -1,0 +1,81 @@
+import json
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from hq import approvals as ap
+
+H = "a" * 64
+T0 = datetime(2026, 11, 29, 12, 0, tzinfo=timezone.utc)
+PUB = "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTY= Termius"
+
+
+class ApprovalsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = ap.Store(Path(self.tmp.name) / "approvals")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_flujo_completo_y_un_solo_uso(self):
+        r = self.store.request("s3", H, "migración de la BD", now=T0)
+        code, text = ap.ssh_command(self.store, "iphone", "pendientes", T0)
+        self.assertEqual(code, 0)
+        self.assertIn(r["id"], text)
+        code, text = ap.ssh_command(self.store, "iphone", f"aprobar {r['id']}", T0)
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.store.status(r["id"], H), "approved")
+        self.assertEqual(self.store.status(r["id"], "b" * 64), "hash_mismatch")
+        self.store.consume(r["id"], H, T0)
+        with self.assertRaises(ap.ApprovalError):
+            self.store.consume(r["id"], H, T0)
+        # no se puede aprobar dos veces la misma petición
+        code, _ = ap.ssh_command(self.store, "iphone", f"aprobar {r['id']}", T0)
+        self.assertEqual(code, 1)
+
+    def test_rechazo_y_caducidad(self):
+        r1 = self.store.request("s1", H, "x", now=T0)
+        ap.ssh_command(self.store, "iphone", f"rechazar {r1['id']}", T0)
+        self.assertEqual(self.store.status(r1["id"], H), "rejected")
+        r2 = self.store.request("s2", H, "y", ttl_hours=1, now=T0)
+        code, text = ap.ssh_command(self.store, "iphone", f"aprobar {r2['id']}", T0 + timedelta(hours=2))
+        self.assertEqual(code, 1)
+        self.assertIn("caducado", text)
+
+    def test_ordenes_raras_no_hacen_nada(self):
+        for cmd in ["bash", "aprobar", "aprobar ../../x", "aprobar abc; rm -rf ~", "pendientes extra", 'aprobar "a b"']:
+            code, _ = ap.ssh_command(self.store, "iphone", cmd, T0)
+            self.assertNotEqual(code, 0, cmd)
+        self.assertEqual(self.store.entries(), [])
+
+    def test_registro_manipulado_se_detecta(self):
+        r = self.store.request("s1", H, "x", now=T0)
+        self.store.decide(r["id"], True, "iphone", "ssh", T0)
+        e = json.loads(self.store.ledger.read_text())
+        e["approved"] = False
+        self.store.ledger.write_text(json.dumps(e) + "\n")
+        with self.assertRaises(ap.ApprovalError):
+            self.store.verify()
+
+    def test_linea_authorized_keys(self):
+        line = ap.authorized_line(PUB, "iphone", "/opt/homebrew/bin/python3.13", Path("/Users/d/SagaDevHQ/saga-dev-hq"))
+        self.assertTrue(line.startswith('restrict,command="PYTHONPATH=/Users/d/SagaDevHQ/saga-dev-hq '))
+        self.assertIn("ssh-approve --key iphone", line)
+        self.assertTrue(line.endswith("saga-hq-iphone"))
+        for bad in ["ssh-rsa AAAA x", "hola", 'ecdsa-sha2-nistp256 AAA"; rm x']:
+            with self.assertRaises(ap.ApprovalError):
+                ap.authorized_line(bad, "iphone", "/py", Path("/r"))
+        ak = Path(self.tmp.name) / ".ssh/authorized_keys"
+        ak.parent.mkdir()
+        ak.write_text("ssh-ed25519 AAAAotra mi-otra-llave\n")
+        self.assertEqual(ap.install_key(ak, line), "añadida")
+        self.assertEqual(ap.install_key(ak, line), "sustituida")
+        lines = ak.read_text().splitlines()
+        self.assertEqual(len(lines), 2)
+        self.assertEqual(lines[0], "ssh-ed25519 AAAAotra mi-otra-llave")
+
+
+if __name__ == "__main__":
+    unittest.main()
