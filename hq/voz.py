@@ -44,10 +44,16 @@ ESTADO = ("estado", "como van", "como va", "que tal van", "que has hecho", "tare
 PENDIENTES = ("pendiente", "aprobar", "aprobacion", "esperando")
 
 
+NUEVO = ("nuevo proyecto", "crea un proyecto", "crea una app", "crea una web", "proyecto nuevo", "hazme una app",
+         "hazme una web")
+
+
 def intent(text: str) -> str:
     t = norm(text)
     if not t:
         return "ayuda"
+    if any(w in t for w in NUEVO):
+        return "nuevo"
     if any(t.startswith(w) or t == w for w in ESTADO) or ("como" in t and "van" in t):
         return "estado"
     if any(w in t for w in PENDIENTES) and len(t.split()) <= 6:
@@ -93,7 +99,7 @@ def spoken_pendientes(hq_home: Path) -> str:
             "Apruébala en Termius con Face ID.")
 
 
-def launch(text: str, repo: str, hq_home: Path, python: str = sys.executable) -> Path:
+def launch(text: str, repo: str, hq_home: Path, python: str = sys.executable, nuevo: str | None = None) -> Path:
     log_dir = hq_home / "voz"
     log_dir.mkdir(parents=True, exist_ok=True)
     log = log_dir / f"{datetime.now():%Y%m%d-%H%M%S}.log"
@@ -101,9 +107,10 @@ def launch(text: str, repo: str, hq_home: Path, python: str = sys.executable) ->
     env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" + env.get("PATH", "")
     env["HQ_PROG"] = "jarvis"
     with open(log, "w") as out:
-        subprocess.Popen([python, "-m", "hq", "pide", "--repo", repo, "--profile", "auto", text],
+        args = ["--nuevo", nuevo] if nuevo else ["--repo", repo]
+        subprocess.Popen([python, "-m", "hq", "pide", *args, "--profile", "auto", text],
                          stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env,
-                         cwd=repo, start_new_session=True, close_fds=True)
+                         cwd=repo if not nuevo else str(hq_home), start_new_session=True, close_fds=True)
     return log
 
 
@@ -115,6 +122,19 @@ def handle(text: str | None, hq_home: Path, launcher=launch) -> str:
         return spoken_estado(hq_home)
     if kind == "pendientes":
         return spoken_pendientes(hq_home)
+    if kind == "nuevo":
+        from .nuevo import from_speech, slugify, NuevoError
+        got = from_speech(text)
+        if not got:
+            return "¿Cómo se llama? Dime, por ejemplo: nuevo proyecto llamado Recetas, una web para guardar recetas."
+        name, desc = got
+        try:
+            slugify(name)
+        except NuevoError:
+            return "Ese nombre no me sirve para un proyecto. Prueba con uno más corto."
+        launcher(desc, "", hq_home, nuevo=name)
+        return (f"Vale, creo el proyecto {name} en GitHub, privado, y me pongo a construirlo. "
+                "Te espero en Termius si hace falta aprobar algo.")
     conf = hq_home / "voz.json"
     projects = json.loads(conf.read_text()).get("proyectos", {}) if conf.exists() else {}
     if not projects:

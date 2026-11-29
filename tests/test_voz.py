@@ -78,3 +78,43 @@ class VozStdinTest(unittest.TestCase):
         _os.close(w)
         with _os.fdopen(r) as f:
             self.assertEqual(voz.read_input(f, timeout=1), "¿Cómo van las tareas?")
+
+
+class NuevoTest(unittest.TestCase):
+    def test_voz_nuevo_proyecto(self):
+        with tempfile.TemporaryDirectory() as d:
+            got = []
+            out = voz.handle("Nuevo proyecto llamado Recetas, una web para guardar recetas", Path(d),
+                             launcher=lambda t, r, h, nuevo=None: got.append((t, nuevo)))
+            self.assertIn("creo el proyecto Recetas", out)
+            self.assertEqual(got, [("una web para guardar recetas", "Recetas")])
+            out = voz.handle("crea una app para el gimnasio", Path(d), launcher=lambda *a, **k: got.append(a))
+            self.assertIn("¿Cómo se llama?", out)
+
+    def test_crear_repo_con_gh_falso(self):
+        import os, stat, sys
+        from hq import nuevo
+        with tempfile.TemporaryDirectory() as d:
+            t = Path(d)
+            remote = t / "remote.git"
+            subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+            gh = t / "gh"
+            gh.write_text(f"""#!{sys.executable}
+import sys, subprocess
+a = sys.argv[1:]
+open({str(t / 'gh.log')!r}, 'a').write(' '.join(a) + '\\n')
+if a[:2] == ['repo', 'clone']:
+    subprocess.run(['git', 'clone', '-q', {str(remote)!r}, a[3]], check=True)
+""")
+            gh.chmod(gh.stat().st_mode | stat.S_IEXEC)
+            env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+                       GIT_COMMITTER_EMAIL="t@t")
+            path = nuevo.create("Mis Recetas", "Web de recetas", t / "home", t / "proyectos", gh=str(gh), env=env)
+            self.assertEqual(path.name, "mis-recetas")
+            self.assertIn("repo create Yancha10/mis-recetas --private", (t / "gh.log").read_text())
+            log = subprocess.run(["git", "-C", str(remote), "log", "--oneline", "main"], capture_output=True, text=True)
+            self.assertIn("Base inicial", log.stdout)
+            conf = json.loads((t / "home/voz.json").read_text())
+            self.assertEqual(conf["proyectos"]["mis recetas"], str(path))
+            with self.assertRaises(nuevo.NuevoError):
+                nuevo.create("Mis Recetas", "x", t / "home", t / "proyectos", gh=str(gh), env=env)
