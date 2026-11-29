@@ -87,6 +87,7 @@ class Runner:
         self.billing_commands = billing_commands
         self.skill_index = skill_index
         self.wait_minutes = wait_minutes
+        self.slot_wait = 3600
         self.poll_seconds = poll_seconds
 
     # --- utilidades ---------------------------------------------------------
@@ -341,6 +342,17 @@ class Runner:
                      f"Desde el iPhone (Termius → Jarvis): aprobar {pid}\n"
                      f"Después vuelve a lanzar: jarvis run {self.plan_path.name}")
             return EXIT_APPROVAL
+        from . import slots
+        limit = int(self.pol.profile(self.route["profile"])[1].get("parallel", 1))
+        self.slot = slots.acquire(self.home / "slots", limit, wait_seconds=self.slot_wait, say=self.say)
+        if self.slot is None:
+            raise RunError(EXIT_ABORT, "no se liberó ninguna plaza de ejecución a tiempo")
+        try:
+            return self._execute_in_slot(t0)
+        finally:
+            self.slot.release()
+
+    def _execute_in_slot(self, t0) -> int:
         self.worktree()
         self.say(f"Jarvis: rama {self.branch} creada. main no se toca.")
         results, outcome = [], "listo"
