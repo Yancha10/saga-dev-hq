@@ -105,6 +105,7 @@ def run(wt: Path, env: dict, logs: Path) -> dict:
     chrome = find_chrome(env)
     if not chrome:
         return {"name": "playwright_screens", "state": "missing", "detail": "no hay Chrome para hacer capturas"}
+    wt = wt.resolve()
     shots_dir = wt / ".hq-shots"
     shots_dir.mkdir(exist_ok=True)
     logs.mkdir(parents=True, exist_ok=True)
@@ -116,7 +117,7 @@ def run(wt: Path, env: dict, logs: Path) -> dict:
         else:
             entry = static_entry(wt)
             if entry:
-                url = entry.as_uri()
+                url = entry.resolve().as_uri()
         if not url:
             return {"name": "playwright_screens", "state": "missing",
                     "detail": "no encuentro cómo abrir la interfaz (ni script dev ni index.html)"}
