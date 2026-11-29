@@ -189,6 +189,10 @@ def cmd_run(a) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except (AttributeError, ValueError):
+        pass
     prog = os.environ.get("HQ_PROG") or ("jarvis" if Path(sys.argv[0]).name.startswith("jarvis") else "hq")
     ap = argparse.ArgumentParser(prog=prog, description="Jarvis · Saga Dev HQ: planifica, enruta y ejecuta tareas con Codex y Claude")
     ap.add_argument("--version", action="version", version=f"hq {__version__}")
