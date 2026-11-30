@@ -49,6 +49,14 @@ CREATE TABLE IF NOT EXISTS results (
   at      REAL NOT NULL,
   PRIMARY KEY (task_id, attempt)
 );
+CREATE TABLE IF NOT EXISTS pedidos (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  text     TEXT NOT NULL,
+  via      TEXT NOT NULL,
+  at       REAL NOT NULL,
+  state    TEXT NOT NULL DEFAULT 'nuevo',
+  taken_at REAL
+);
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   at REAL NOT NULL, task_id TEXT, kind TEXT NOT NULL, detail TEXT
@@ -189,6 +197,44 @@ class Queue:
                 self._event(r["task_id"], "sweep", f"{r['state']} -> {new}")
                 out["requeued" if new == "queued" else new] += 1
         return out
+
+    # --- pedidos sueltos desde el iPhone (texto, sin plan ni firma del Mac) -----------
+    # No son tareas: el Mac los recoge y los trata como si se los hubieras dicho a Siri, así que pasan
+    # por el planificador, las reglas y las aprobaciones de siempre. La Pi solo los guarda.
+    MAX_PEDIDO = 1000
+    MAX_ABIERTOS = 50
+
+    def pedido(self, text: str, via: str) -> int:
+        text = " ".join(str(text or "").split())
+        if not text:
+            raise QueueError("pedido vacío")
+        if len(text) > self.MAX_PEDIDO:
+            raise QueueError("pedido demasiado largo")
+        if not re.match(r"^[a-z0-9-]{1,20}$", via or ""):
+            raise QueueError("origen no válido")
+        with self._tx():
+            n = self.db.execute("SELECT COUNT(*) FROM pedidos WHERE state='nuevo'").fetchone()[0]
+            if n >= self.MAX_ABIERTOS:
+                raise QueueError("demasiados pedidos sin recoger")
+            cur = self.db.execute("INSERT INTO pedidos (text, via, at) VALUES (?,?,?)", (text, via, self.clock()))
+            self._event(None, "pedido", f"{via} #{cur.lastrowid}")
+        return cur.lastrowid
+
+    def pedidos_tomar(self, owner: str, limit: int = 5) -> list[dict]:
+        """El Mac se lleva los pedidos nuevos (más antiguos primero). Cada uno se entrega una sola vez."""
+        now = self.clock()
+        with self._tx():
+            rows = self.db.execute("SELECT id, text, via, at FROM pedidos WHERE state='nuevo' ORDER BY id LIMIT ?",
+                                   (int(limit),)).fetchall()
+            for r in rows:
+                self.db.execute("UPDATE pedidos SET state='tomado', taken_at=? WHERE id=? AND state='nuevo'",
+                                (now, r["id"]))
+                self._event(None, "pedido_tomado", f"{owner} #{r['id']}")
+        return [dict(r) for r in rows]
+
+    def pedidos_abiertos(self) -> int:
+        with self.lock:
+            return self.db.execute("SELECT COUNT(*) FROM pedidos WHERE state='nuevo'").fetchone()[0]
 
     def get(self, task_id: str) -> dict | None:
         with self.lock:

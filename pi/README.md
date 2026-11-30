@@ -56,6 +56,20 @@ links = true
 - Recoger a mano: `jarvis cola recoger`. O automático cada 5 min con `pi/launchd/com.saga.jarvis-agentd.plist`.
 - La clave pública de firma de la cola es la misma llave Touch ID: copia `~/.saga-hq/allowed_signers` a la Pi.
 
+## 4b. Pedir desde el iPhone con el Mac apagado
+
+La Pi apunta pedidos de texto y el Mac los recoge cada 5 minutos (o al despertar) como si se los
+hubieras dicho a Siri: elige proyecto, planifica y pide aprobación para lo delicado. La Pi no piensa
+ni ejecuta nada.
+
+| Paso | Dónde | Qué |
+| --- | --- | --- |
+| Token del iPhone | Pi | Token aleatorio en `~/.config/jarvis/pedidos-token` (600, usuario dani); su sha256 en `tokens.json` con `{"device": "iphone", "can": ["pedido"]}`. El del Mac añade `"pedidos"`. |
+| Llaves | Pi, `~/.ssh/authorized_keys` | `restrict,pty,command="/usr/bin/python3 /srv/hq/app/pi/pedir.py --via iphone" <llave de Termius>` y `restrict,command="/usr/bin/python3 /srv/hq/app/pi/pedir.py --via siri" <llave del atajo>` |
+| Termius | iPhone | Host nuevo «Jarvis Pi»: IP de Tailscale de la Pi, usuario `dani`, la llave biométrica de siempre |
+| Siri | iPhone | Atajo «Jarvis apunta»: Ejecutar script por SSH en la Pi con la llave del atajo; el script es el texto dictado |
+| Recoger | Mac | `jarvis cola recoger` (ya lo hace el servicio cada 5 min) atiende primero los pedidos y avisa por ntfy |
+
 ## 5. Comprobar (criterios de P0)
 
 ```bash

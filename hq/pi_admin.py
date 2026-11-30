@@ -33,7 +33,8 @@ def token(hq_home: Path, device: str = "mac") -> dict:
         path.write_text(secrets.token_urlsafe(32))
         os.chmod(path, 0o600)
     digest = hashlib.sha256(path.read_text().strip().encode()).hexdigest()
-    can = ["enqueue", "lease", "start", "heartbeat", "result"] if device == "mac" else []
+    can = (["enqueue", "lease", "start", "heartbeat", "result", "pedidos"] if device == "mac"
+           else ["pedido"] if device == "iphone" else [])
     return {digest: {"device": device, "can": can}}
 
 

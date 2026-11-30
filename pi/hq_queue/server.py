@@ -73,12 +73,12 @@ def make_handler(queue: Queue, tokens: dict[str, dict]):
 
         def do_GET(self):
             if self.path == "/health":
-                return self._send(200, {"ok": True, "counts": queue.counts()})
+                return self._send(200, {"ok": True, "counts": queue.counts(), "pedidos": queue.pedidos_abiertos()})
             self._send(404, {"error": "no existe"})
 
         def do_POST(self):
             action = self.path.strip("/")
-            if action not in ("enqueue", "lease", "heartbeat", "start", "result"):
+            if action not in ("enqueue", "lease", "heartbeat", "start", "result", "pedido", "pedidos"):
                 return self._send(404, {"error": "no existe"})
             dev = self._auth(action)
             if not dev:
@@ -89,7 +89,11 @@ def make_handler(queue: Queue, tokens: dict[str, dict]):
             try:
                 data = json.loads(self.rfile.read(n) or b"{}")
                 owner = dev["device"]
-                if action == "enqueue":
+                if action == "pedido":
+                    out = {"id": queue.pedido(data["text"], owner)}
+                elif action == "pedidos":
+                    out = {"pedidos": queue.pedidos_tomar(owner, int(data.get("limit", 5)))}
+                elif action == "enqueue":
                     out = {"status": queue.enqueue(data["task"], data["signature"])}
                 elif action == "lease":
                     out = {"lease": queue.lease(owner, tuple(data.get("kinds") or ()) or None)}

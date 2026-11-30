@@ -91,6 +91,10 @@ class Client:
                 out[item["task"]["task_id"]] = "en bandeja de salida"
         return out
 
+    # --- pedidos sueltos del iPhone -------------------------------------------------------
+    def pedidos(self, limit: int = 5) -> list[dict]:
+        return self._call("pedidos", {"limit": limit}).get("pedidos", [])
+
     # --- recoger ---------------------------------------------------------------------
     def find_plan(self, task: dict) -> Path:
         from .plan import extract  # noqa: F401  (valida que el módulo existe)
