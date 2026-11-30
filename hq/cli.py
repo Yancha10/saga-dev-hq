@@ -287,7 +287,11 @@ def _atender_pedidos(c, launcher=None) -> int:
     except Exception as e:  # la cola puede no estar disponible; las tareas firmadas siguen su curso
         print(f"Pedidos: no he podido leerlos ({e})", file=sys.stderr)
         return 0
+    from pi.pedir import looks_like_shell
     for p in pedidos:
+        if looks_like_shell(p["text"]):
+            print(f"Pedido {p['id']} ignorado: parece una orden de terminal, no un pedido.")
+            continue
         reply = handle(p["text"], hq_home(), launcher=launcher or launch)
         print(f"Pedido {p['id']} ({p['via']}): {p['text'][:80]} → {reply}")
         notify.send(hq_home(), "Jarvis recogió tu pedido", f"«{p['text'][:120]}». {reply}", tags=["inbox_tray"])

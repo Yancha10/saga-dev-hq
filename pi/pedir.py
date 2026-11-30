@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import select
 import sys
 import time
@@ -60,8 +61,18 @@ def _health(opener=None) -> dict:
         return json.loads(r.read())
 
 
+SHELLISH = re.compile(r"(\$\{?[A-Z_]+|`|\bexit\s*;|;\s*$|\|\s*\w|&&|>\s*/|\bsudo\b|\bcat\s+~|HISTFILE)")
+
+
+def looks_like_shell(text: str) -> bool:
+    """Órdenes de terminal que algunas apps mandan solas al conectar: no son pedidos de una persona."""
+    return bool(SHELLISH.search(text or ""))
+
+
 def handle(text: str, via: str, opener=None) -> str:
     t = " ".join((text or "").split())
+    if looks_like_shell(t):
+        return "Eso parece una orden de terminal, no un pedido. No lo apunto."
     low = t.lower().strip(" .,!?¿¡")
     if not low or low in ("ayuda", "hola", "help"):
         return AYUDA
@@ -95,7 +106,13 @@ def main(argv=None) -> int:
     ap.add_argument("--via", default="iphone")
     ap.add_argument("texto", nargs="*")
     a = ap.parse_args(argv)
-    text = os.environ.get("SSH_ORIGINAL_COMMAND") or " ".join(a.texto)
+    cmd = os.environ.get("SSH_ORIGINAL_COMMAND", "")
+    if a.via == "iphone" and cmd:
+        # Termius lanza órdenes propias al conectar (detectar sistema, historial…). En la llave de
+        # Termius solo vale lo que escribes en la sesión interactiva: lo demás se ignora sin apuntarlo.
+        print(AYUDA)
+        return 0
+    text = cmd or " ".join(a.texto)
     if not text.strip():
         if sys.stdin.isatty():
             print("Jarvis · Pi. El Mac recogerá lo que apuntes aquí.")
