@@ -278,6 +278,22 @@ def cmd_avisos(a) -> int:
     return 0
 
 
+def _atender_pedidos(c, launcher=None) -> int:
+    """Pedidos apuntados desde el iPhone en la Pi: se tratan como si se dijeran a Siri."""
+    from . import notify
+    from .voz import handle, launch
+    try:
+        pedidos = c.pedidos()
+    except Exception as e:  # la cola puede no estar disponible; las tareas firmadas siguen su curso
+        print(f"Pedidos: no he podido leerlos ({e})", file=sys.stderr)
+        return 0
+    for p in pedidos:
+        reply = handle(p["text"], hq_home(), launcher=launcher or launch)
+        print(f"Pedido {p['id']} ({p['via']}): {p['text'][:80]} → {reply}")
+        notify.send(hq_home(), "Jarvis recogió tu pedido", f"«{p['text'][:120]}». {reply}", tags=["inbox_tray"])
+    return len(pedidos)
+
+
 def cmd_cola(a) -> int:
     from . import cola, signing
     from .run import Runner, RunError
@@ -302,9 +318,11 @@ def cmd_cola(a) -> int:
         elif a.action == "enviar":
             print(c.flush() or "Bandeja de salida vacía.")
         else:
+            atendidos = _atender_pedidos(c)
             got = c.take()
             if not got:
-                print("No hay tareas en la cola.")
+                if not atendidos:
+                    print("No hay tareas en la cola.")
                 return 0
             print(f"Recogida {got['task']['task_id']} (intento {got['attempt']})")
             try:
