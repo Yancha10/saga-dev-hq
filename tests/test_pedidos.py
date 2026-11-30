@@ -127,5 +127,25 @@ class ServerPedidosTest(unittest.TestCase):
             self.assertEqual(cli._atender_pedidos(cola.Client(home), launcher=lambda *a, **k: None), 0)
 
 
+class TermiusTest(unittest.TestCase):
+    def test_ordenes_de_termius_no_se_apuntan(self):
+        for t in ("echo $SHELL exit;", "cat ~/.bash_history exit;",
+                  'HISTFILE=; SA_OS_TYPE="Linux" REAL_OS_NAME=`uname`', "uname -a | head"):
+            self.assertTrue(pedir.looks_like_shell(t), t)
+            self.assertIn("No lo apunto", pedir.handle(t, "iphone"))
+        for t in ("En KOVA, que el historial cargue de 20 en 20", "estado",
+                  "en hangar añade el plano en wolof y francés"):
+            self.assertFalse(pedir.looks_like_shell(t), t)
+
+    def test_llave_de_termius_ignora_ordenes_sueltas(self):
+        import io, contextlib, os
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, {"SSH_ORIGINAL_COMMAND": "en KOVA, modo oscuro"}), \
+                mock.patch.object(pedir, "handle", side_effect=AssertionError("no debe apuntar")), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(pedir.main(["--via", "iphone"]), 0)
+        self.assertIn("Dime qué quieres", out.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
