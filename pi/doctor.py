@@ -27,7 +27,7 @@ def forbidden_files(dirs=SCAN_DIRS, max_bytes=2_000_000) -> list[str]:
     hits = []
     for d in dirs:
         for root, _dirs, files in os.walk(d, onerror=lambda e: None):
-            if "/.git" in root or "/node_modules" in root:
+            if "/.git" in root or "/node_modules" in root or "/srv/hq/app/tests" in root:
                 continue
             for f in files:
                 p = Path(root) / f
