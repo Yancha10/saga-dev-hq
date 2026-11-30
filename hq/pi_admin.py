@@ -17,7 +17,7 @@ def ssh_key(home: Path) -> str:
                        check=True)
     cfg = home / ".ssh" / "config"
     block = ("\n# Jarvis: administración de la Pi\nHost jarvis-pi jarvis-pi.local\n"
-             f"  User dani\n  IdentityFile {key}\n  IdentitiesOnly yes\n")
+             f"  HostName jarvis-pi.local\n  User dani\n  IdentityFile {key}\n  IdentitiesOnly yes\n")
     text = cfg.read_text() if cfg.exists() else ""
     if "Host jarvis-pi" not in text:
         cfg.write_text(text + block)

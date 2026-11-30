@@ -23,7 +23,7 @@ conexiones al Mac. Todo lo que hay aquí sale de la spec (`docs/hq-spec.md`, sec
 ## 2. Arranque (desde el Mac, 5 min)
 
 ```bash
-ssh dani@jarvis-pi.local
+ssh jarvis-pi.local   # usa la llave de `jarvis pi ssh-key`
 curl -fsSL https://raw.githubusercontent.com/Yancha10/saga-dev-hq/main/pi/bootstrap-p0.sh -o bootstrap-p0.sh
 less bootstrap-p0.sh   # léelo antes de ejecutarlo
 bash bootstrap-p0.sh
@@ -36,10 +36,11 @@ sudo tailscale up --hostname=jarvis-pi
 | --- | --- | --- |
 | Reglas de Tailscale | Consola de Tailscale → Access controls | Etiqueta el Mac `tag:mac` y la Pi `tag:pi` y, **en el mismo momento**, pega `pi/tailscale-acl.hujson` (si pegas las reglas sin etiquetar el Mac, el iPhone deja de poder aprobar) |
 | Publicar la cola | Pi | `sudo tailscale serve --bg --https=443 --set-path=/q http://127.0.0.1:8740` |
-| Publicar ntfy | Pi | `sudo tailscale serve --bg --https=443 --set-path=/ntfy http://127.0.0.1:2586` |
+| Publicar ntfy | Pi | `sudo tailscale serve --bg --https=8443 http://127.0.0.1:2586` (ntfy no admite subruta; va en su propio puerto) |
+| Usuario de avisos | Pi | `sudo ntfy user add dani`, `sudo ntfy access dani 'jarvis*' rw` y `sudo ntfy token add --label mac dani` (el token va a `~/.saga-hq/notify.json` del Mac) |
 | Firma del Mac | Mac → Pi | Copiar `~/.saga-hq/allowed_signers` del Mac a `/srv/hq/etc/allowed_signers` (solo clave pública) |
 | Token del Mac | Pi | `jarvis pi token mac` genera el token; en la Pi solo se guarda su sha256 en `/srv/hq/etc/tokens.json` |
-| Avisos | iPhone | App ntfy → servidor `https://jarvis-pi.<tailnet>.ts.net/ntfy`, tema `jarvis` |
+| Avisos | iPhone | App ntfy → Settings → Users: servidor `https://jarvis-pi.<tailnet>.ts.net:8443`, usuario `dani`; luego + → tema de `notify.json` con ese servidor |
 | Webs a vigilar | Pi | `/srv/hq/etc/audit.toml` (ver ejemplo abajo) |
 
 ```toml

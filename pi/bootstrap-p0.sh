@@ -29,6 +29,7 @@ sudo chown hq-sandbox:hq-sandbox $ROOT/jobs $ROOT/previews
 sudo chown hq-backup:hq-backup $ROOT/backups
 sudo chmod 750 $ROOT/etc $ROOT/backups
 sudo chmod 755 $ROOT
+sudo chown hq-infra:hq-infra $ROOT   # la cola crea aquí queue.db
 
 say "Código de la cola (solo lectura para el servicio)"
 if [ -d $ROOT/app/.git ]; then sudo -u hq-infra git -C $ROOT/app pull -q; else sudo -u hq-infra git clone -q "$REPO_URL" $ROOT/app; fi
@@ -48,10 +49,14 @@ fi
 sudo tee /etc/ntfy/server.yml >/dev/null <<'YML'
 # Jarvis: ntfy solo en local; se publica con tailscale serve (sin Funnel).
 listen-http: "127.0.0.1:2586"
-base-url: "https://jarvis-pi.TAILNET.ts.net/ntfy"
+base-url: "https://jarvis-pi.TAILNET.ts.net:8443"
+auth-file: "/var/lib/ntfy/user.db"
 auth-default-access: "deny-all"
+cache-file: "/var/cache/ntfy/cache.db"
 behind-proxy: true
 YML
+sudo mkdir -p /var/lib/ntfy /var/cache/ntfy
+sudo chown ntfy:ntfy /var/lib/ntfy /var/cache/ntfy 2>/dev/null || true
 sudo systemctl enable --now ntfy >/dev/null 2>&1 || true
 
 say "Servicios de Jarvis (systemd)"
