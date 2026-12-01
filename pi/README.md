@@ -102,5 +102,6 @@ La Pi no abre conexión al Mac: es el Mac quien pide una foto del estado y la gu
 2. En el Mac: `brew install restic` y `pi/copias/copia-pi.sh` (copiado a `~/.saga-hq/bin/`).
    Repo restic local en `~/.saga-hq/copias-pi` y espejo (`restic copy`) en iCloud Drive `Jarvis-copias-pi-v2`.
    Contraseña del repo en `~/.saga-hq/restic-pass` (se genera sola, no se imprime).
-3. Programada a diario con launchd (`com.saga.jarvis-copia-pi`). Conserva 7 diarias, 4 semanales y 6 mensuales.
+3. La misma copia guarda también la configuración del Mac (`~/.saga-hq`, sin la contraseña, los logs ni las copias) con la etiqueta `mac`.
+   Programada a diario con launchd (`com.saga.jarvis-copia-pi`). Conserva 7 diarias, 4 semanales y 6 mensuales.
 4. Restaurar: `restic dump latest pi-estado.tar | tar -xf - -C carpeta/`. La `queue.db` restaurada pasa `pragma integrity_check`.
