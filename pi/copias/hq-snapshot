@@ -1,0 +1,14 @@
+#!/bin/bash
+# Se ejecuta en la Pi como root (solo lectura del estado). Escribe un .tar por la salida estándar.
+set -euo pipefail
+if find /srv/hq -name 'auth.json' -o -name '.codex' -o -name '.claude' 2>/dev/null | grep -q .; then
+  echo "Credenciales de IA en la Pi: no copio nada" >&2; exit 3
+fi
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/hq" "$T/ntfy"
+sqlite3 /srv/hq/queue.db ".backup $T/hq/queue.db"
+[ -d /srv/hq/etc ] && cp -a /srv/hq/etc "$T/hq/etc"
+[ -f /var/lib/ntfy/user.db ] && sqlite3 /var/lib/ntfy/user.db ".backup $T/ntfy/user.db"
+[ -f /etc/ntfy/server.yml ] && cp /etc/ntfy/server.yml "$T/ntfy/"
+[ -d /srv/hq/audits ] && cp -a /srv/hq/audits "$T/hq/audits"
+tar -C "$T" -cf - .
