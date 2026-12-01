@@ -87,6 +87,12 @@ def cmd_vigilante(a) -> int:
     return 0
 
 
+def cmd_resumen(a) -> int:
+    from . import resumen
+    print("\n".join(resumen.run(hq_home())))
+    return 0
+
+
 def cmd_quota(a) -> int:
     directory = Path(a.quota_dir) if a.quota_dir else hq_home() / "state/quota"
     if a.action == "refresh":
@@ -438,6 +444,8 @@ def main(argv: list[str] | None = None) -> int:
 
     vg = sub.add_parser("vigilante", help="avisa al iPhone si la Pi no responde, el disco se llena o una cuota se agota")
     vg.set_defaults(fn=cmd_vigilante)
+    rs = sub.add_parser("resumen", help="manda al iPhone el resumen del día (Pi, disco, cuotas, última copia)")
+    rs.set_defaults(fn=cmd_resumen)
 
     sl = sub.add_parser("statusline", help="(uso interno) status line de Claude encadenada")
     sl.add_argument("action", nargs="?", choices=["run", "install", "uninstall", "status"], default="run")
