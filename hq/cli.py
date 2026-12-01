@@ -80,6 +80,13 @@ def cmd_route(a) -> int:
     return {"proceed": 0, "ask": 10, "abort": 11}[r["decision"]]
 
 
+def cmd_vigilante(a) -> int:
+    from . import vigilante
+    for title in vigilante.run(hq_home()):
+        print(f"aviso enviado: {title}")
+    return 0
+
+
 def cmd_quota(a) -> int:
     directory = Path(a.quota_dir) if a.quota_dir else hq_home() / "state/quota"
     if a.action == "refresh":
@@ -428,6 +435,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="refresh lee la cuota de Codex por el App Server (no gasta cuota)")
     qp.add_argument("--quota-dir", default=None)
     qp.set_defaults(fn=cmd_quota)
+
+    vg = sub.add_parser("vigilante", help="avisa al iPhone si la Pi no responde, el disco se llena o una cuota se agota")
+    vg.set_defaults(fn=cmd_vigilante)
 
     sl = sub.add_parser("statusline", help="(uso interno) status line de Claude encadenada")
     sl.add_argument("action", nargs="?", choices=["run", "install", "uninstall", "status"], default="run")
