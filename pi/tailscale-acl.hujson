@@ -1,23 +1,23 @@
-// Jarvis · reglas de acceso de la tailnet (spec: Tailscale en P0).
-// Pégalas en la consola de Tailscale → Access controls, sustituyendo las reglas por defecto.
-// Etiquetas: el Mac y la Pi se etiquetan desde la consola (Machines → ⋯ → Edit ACL tags).
-// Idea: tus dispositivos sin etiqueta (el iPhone, tú) llegan a todo; el Mac solo habla con la Pi;
+// Jarvis · reglas de acceso de la tailnet (aplicadas el 2026-12-01 en Tailscale → Access controls).
+// Etiquetas: Mac = tag:mac, Pi = tag:pi (Machines → ⋯ → Edit ACL tags).
+// Idea: tus dispositivos (iPhone, tú) llegan a todo; el Mac solo habla con la Pi;
 // la Pi no puede abrir conexión a nada (ni al Mac ni al iPhone).
+// Revertir: Tailscale → Logs (auditoría) → restaurar la política anterior.
 {
-  "tagOwners": {
-    "tag:mac": ["autogroup:admin"],
-    "tag:pi":  ["autogroup:admin"],
-  },
-  "acls": [
-    // Tus dispositivos → todo (SSH de Termius y Siri a la Pi y al Mac, avisos de ntfy en :8443, Orca Móvil...).
-    {"action": "accept", "src": ["autogroup:member"], "dst": ["*:*"]},
-    // Mac → Pi: cola y avisos (HTTPS de tailscale serve: 443 y 8443) y SSH de administración.
-    {"action": "accept", "src": ["tag:mac"], "dst": ["tag:pi:22,443,8443"]},
-    // Nada más: la Pi no inicia conexiones a ningún sitio de la tailnet.
+  "tagOwners": {"tag:mac": ["autogroup:admin"], "tag:pi": ["autogroup:admin"]},
+  "grants": [
+    {"src": ["autogroup:member"], "dst": ["*"], "ip": ["*"]},
+    {"src": ["tag:mac"], "dst": ["tag:pi"], "ip": ["tcp:22", "tcp:443", "tcp:8443"]},
+  ],
+  "ssh": [
+    {"action": "check", "src": ["autogroup:member"], "dst": ["autogroup:self"], "users": ["autogroup:nonroot", "root"]},
+  ],
+  "nodeAttrs": [
+    {"target": ["autogroup:member"], "attr": ["funnel"]},
   ],
   "tests": [
-    {"src": "tag:pi",  "deny":   ["tag:mac:22", "tag:mac:443"]},
+    {"src": "tag:pi", "deny": ["tag:mac:22", "tag:mac:443"]},
     {"src": "tag:mac", "accept": ["tag:pi:22", "tag:pi:443", "tag:pi:8443"]},
-    {"src": "tag:mac", "deny":   ["tag:pi:8740"]},
+    {"src": "tag:mac", "deny": ["tag:pi:8740"]},
   ],
 }
