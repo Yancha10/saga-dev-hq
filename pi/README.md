@@ -89,3 +89,16 @@ cd /srv/hq/app && sudo python3 -m pi.doctor
 - ntfy: `sudo apt purge ntfy && sudo rm -r /etc/ntfy /var/cache/ntfy`
 - Tailscale: `sudo tailscale logout && sudo apt purge tailscale`, y borrar el nodo en la consola.
 - Datos: `sudo rm -r /srv/hq` (exporta antes la cola con `sqlite3 /srv/hq/queue.db .dump`).
+
+## 4c. Copias de seguridad de la Pi (restic, las lanza el Mac)
+
+La Pi no abre conexión al Mac: es el Mac quien pide una foto del estado y la guarda cifrada.
+
+1. Una vez, en la Pi: copiar `pi/copias/hq-snapshot` e `instalar-en-pi.sh` a `/tmp` y ejecutar `sudo bash /tmp/instalar-en-pi.sh`.
+   Deja `/usr/local/sbin/hq-snapshot` (root, solo lee) y una regla sudo que permite a `dani` ejecutar solo ese script.
+   Se niega a copiar si encuentra credenciales de IA en `/srv/hq`.
+2. En el Mac: `brew install restic` y `pi/copias/copia-pi.sh` (copiado a `~/.saga-hq/bin/`).
+   Repo restic local en `~/.saga-hq/copias-pi` y espejo (`restic copy`) en iCloud Drive `Jarvis-copias-pi-v2`.
+   Contraseña del repo en `~/.saga-hq/restic-pass` (se genera sola, no se imprime).
+3. Programada a diario con launchd (`com.saga.jarvis-copia-pi`). Conserva 7 diarias, 4 semanales y 6 mensuales.
+4. Restaurar: `restic dump latest pi-estado.tar | tar -xf - -C carpeta/`. La `queue.db` restaurada pasa `pragma integrity_check`.
