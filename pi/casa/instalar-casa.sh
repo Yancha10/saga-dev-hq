@@ -42,7 +42,9 @@ else
   port = "8081o,[::]:8081o"
 EOF
   echo "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts" > /etc/pihole/adlists.list
-  if curl -fsSL https://install.pi-hole.net -o /tmp/pihole-install.sh && \
+  for i in 1 2 3 4 5; do getent hosts raw.githubusercontent.com >/dev/null && break; sleep 3; done
+  getent hosts raw.githubusercontent.com >/dev/null || { echo "DNS de la Pi:"; cat /etc/resolv.conf; dig +short raw.githubusercontent.com @1.1.1.1; }
+  if curl -fsSL --retry 3 --retry-delay 3 https://install.pi-hole.net -o /tmp/pihole-install.sh && \
      PIHOLE_SKIP_OS_CHECK=true bash /tmp/pihole-install.sh --unattended; then
     pihole -g >/dev/null 2>&1
     bien "Pi-hole instalado"
@@ -67,8 +69,7 @@ if [ -f "$NTFY" ]; then
 else
   TK=$(ntfy token add --label pi-vigia dani 2>&1 | grep -o 'tk_[A-Za-z0-9]*' | head -1)
   if [ -n "$TK" ]; then
-    umask 077
-    printf '{"url": "http://127.0.0.1:2586", "topic": "jarvis-casa", "token": "%s"}\n' "$TK" > "$NTFY"
+    (umask 077; printf '{"url": "http://127.0.0.1:2586", "topic": "jarvis-casa", "token": "%s"}\n' "$TK" > "$NTFY")
     chown root:hq-infra "$NTFY"; chmod 640 "$NTFY"
     unset TK
     bien "ntfy.json creado (tema jarvis-casa; suscríbete en la app ntfy)"
@@ -82,6 +83,7 @@ paso "Vigía de red y webs (cada 5 min) y velocidad (cada día)"
 install -m 644 "$AQUI/vigia.py" /srv/hq/app/pi/vigia.py
 install -d -o hq-infra -g hq-infra -m 750 /srv/hq/state
 [ -f /srv/hq/etc/vigia.toml ] || printf '[[site]]\nurl = "https://danioterophoto.com"\n' > /srv/hq/etc/vigia.toml
+chmod 644 /srv/hq/etc/vigia.toml /srv/hq/app/pi/vigia.py
 for modo in vigia velocidad; do
   if [ $modo = vigia ]; then ARG=""; DESC="vigía de red y webs"; else ARG=" --velocidad"; DESC="test de velocidad"; fi
   cat > /etc/systemd/system/jarvis-$modo.service <<EOF
@@ -129,7 +131,7 @@ limites jarvis-vigia 128M 30%
 limites jarvis-velocidad 256M 60%
 systemctl daemon-reload
 systemctl enable --now jarvis-vigia.timer jarvis-velocidad.timer >/dev/null 2>&1
-if systemctl start jarvis-vigia.service; then bien "vigía funcionando"; else mal "vigía (journalctl -u jarvis-vigia)"; fi
+if systemctl start jarvis-vigia.service; then bien "vigía funcionando"; else mal "vigía"; journalctl -u jarvis-vigia -n 12 --no-pager -o cat; fi
 
 # ---------------------------------------------------------------- FreshRSS
 paso "Lector de noticias (FreshRSS)"
