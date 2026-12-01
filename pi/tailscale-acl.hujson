@@ -1,13 +1,14 @@
 // Jarvis · reglas de acceso de la tailnet (aplicadas el 2026-12-01 en Tailscale → Access controls).
 // Etiquetas: Mac = tag:mac, Pi = tag:pi (Machines → ⋯ → Edit ACL tags).
-// Idea: tus dispositivos (iPhone, tú) llegan a todo; el Mac solo habla con la Pi;
-// la Pi no puede abrir conexión a nada (ni al Mac ni al iPhone).
+// Idea: tus dispositivos (iPhone, tú) llegan a todo; el Mac y la Pi se hablan en los
+// dos sentidos (decisión de Dani, 2026-12-02: casa privada, más casos de uso).
 // Revertir: Tailscale → Logs (auditoría) → restaurar la política anterior.
 {
   "tagOwners": {"tag:mac": ["autogroup:admin"], "tag:pi": ["autogroup:admin"]},
   "grants": [
     {"src": ["autogroup:member"], "dst": ["*"], "ip": ["*"]},
-    {"src": ["tag:mac"], "dst": ["tag:pi"], "ip": ["tcp:22", "tcp:443", "tcp:8443"]},
+    {"src": ["tag:mac"], "dst": ["tag:pi"], "ip": ["*"]},
+    {"src": ["tag:pi"], "dst": ["tag:mac"], "ip": ["*"]},
   ],
   "ssh": [
     {"action": "check", "src": ["autogroup:member"], "dst": ["autogroup:self"], "users": ["autogroup:nonroot", "root"]},
@@ -16,8 +17,7 @@
     {"target": ["autogroup:member"], "attr": ["funnel"]},
   ],
   "tests": [
-    {"src": "tag:pi", "deny": ["tag:mac:22", "tag:mac:443"]},
     {"src": "tag:mac", "accept": ["tag:pi:22", "tag:pi:443", "tag:pi:8443"]},
-    {"src": "tag:mac", "deny": ["tag:pi:8740"]},
+    {"src": "tag:pi", "accept": ["tag:mac:22", "tag:mac:443"]},
   ],
 }
