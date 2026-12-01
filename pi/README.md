@@ -66,7 +66,7 @@ ni ejecuta nada.
 | Paso | Dónde | Qué |
 | --- | --- | --- |
 | Token del iPhone | Pi | Token aleatorio en `~/.config/jarvis/pedidos-token` (600, usuario dani); su sha256 en `tokens.json` con `{"device": "iphone", "can": ["pedido"]}`. El del Mac añade `"pedidos"`. |
-| Llaves | Pi, `~/.ssh/authorized_keys` | `restrict,pty,command="/usr/bin/python3 /srv/hq/app/pi/pedir.py --via iphone" <llave de Termius>` y `restrict,command="/usr/bin/python3 /srv/hq/app/pi/pedir.py --via siri" <llave del atajo>` |
+| Llaves | Pi, `~/.ssh/authorized_keys` | `restrict,pty,command="/home/dani/.local/bin/termius-iphone.sh" <llave de Termius>` y `restrict,command="/usr/bin/python3 /srv/hq/app/pi/pedir.py --via siri" <llave del atajo>` |
 | Termius | iPhone | Host nuevo «Jarvis Pi»: IP de Tailscale de la Pi, usuario `dani`, la llave biométrica de siempre |
 | Siri | iPhone | Atajo «Jarvis apunta»: Ejecutar script por SSH en la Pi con la llave del atajo; el script es el texto dictado |
 | Recoger | Mac | `jarvis cola recoger` (ya lo hace el servicio cada 5 min) atiende primero los pedidos y avisa por ntfy |
@@ -89,6 +89,8 @@ cd /srv/hq/app && sudo python3 -m pi.doctor
 - ntfy: `sudo apt purge ntfy && sudo rm -r /etc/ntfy /var/cache/ntfy`
 - Tailscale: `sudo tailscale logout && sudo apt purge tailscale`, y borrar el nodo en la consola.
 - Datos: `sudo rm -r /srv/hq` (exporta antes la cola con `sqlite3 /srv/hq/queue.db .dump`).
+
+**Termius**: `pi/termius-iphone.sh` (copiado a `~/.local/bin/` de la Pi, sin sudo) mantiene la sesión abierta tras cada respuesta para poder leerla; Enter vacío o «salir» la cierra.
 
 ## 4c. Copias de seguridad de la Pi (restic, las lanza el Mac)
 
