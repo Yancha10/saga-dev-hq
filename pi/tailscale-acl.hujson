@@ -1,22 +1,23 @@
 // Jarvis · reglas de acceso de la tailnet (spec: Tailscale en P0).
 // Pégalas en la consola de Tailscale → Access controls, sustituyendo las reglas por defecto.
 // Etiquetas: el Mac y la Pi se etiquetan desde la consola (Machines → ⋯ → Edit ACL tags).
+// Idea: tus dispositivos sin etiqueta (el iPhone, tú) llegan a todo; el Mac solo habla con la Pi;
+// la Pi no puede abrir conexión a nada (ni al Mac ni al iPhone).
 {
   "tagOwners": {
     "tag:mac": ["autogroup:admin"],
     "tag:pi":  ["autogroup:admin"],
   },
   "acls": [
-    // iPhone (tus dispositivos sin etiqueta) → Mac: solo SSH para aprobar.
-    {"action": "accept", "src": ["autogroup:member"], "dst": ["tag:mac:22"]},
-    // iPhone → Pi: avisos de ntfy y previews por HTTPS.
-    {"action": "accept", "src": ["autogroup:member"], "dst": ["tag:pi:443"]},
-    // Mac → Pi: cola y avisos (HTTPS de tailscale serve) y SSH de administración.
-    {"action": "accept", "src": ["tag:mac"], "dst": ["tag:pi:443", "tag:pi:22"]},
-    // Nada más: la Pi no puede abrir conexiones al Mac ni al iPhone.
+    // Tus dispositivos → todo (SSH de Termius y Siri a la Pi y al Mac, avisos de ntfy en :8443, Orca Móvil...).
+    {"action": "accept", "src": ["autogroup:member"], "dst": ["*:*"]},
+    // Mac → Pi: cola y avisos (HTTPS de tailscale serve: 443 y 8443) y SSH de administración.
+    {"action": "accept", "src": ["tag:mac"], "dst": ["tag:pi:22,443,8443"]},
+    // Nada más: la Pi no inicia conexiones a ningún sitio de la tailnet.
   ],
   "tests": [
     {"src": "tag:pi",  "deny":   ["tag:mac:22", "tag:mac:443"]},
-    {"src": "tag:mac", "accept": ["tag:pi:443"]},
+    {"src": "tag:mac", "accept": ["tag:pi:22", "tag:pi:443", "tag:pi:8443"]},
+    {"src": "tag:mac", "deny":   ["tag:pi:8740"]},
   ],
 }

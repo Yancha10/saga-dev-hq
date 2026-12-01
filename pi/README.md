@@ -83,6 +83,10 @@ cd /srv/hq/app && sudo python3 -m pi.doctor
 - Un aviso de prueba llega al iPhone en menos de 30 s.
 - Corte simulado: desenchufa con una tarea en cola; al volver, `GET /q/health` muestra lo mismo, sin duplicados.
 
+## 4d. Límites de recursos de la Pi
+
+La Pi sigue en la tarjeta SD (hay espacio de sobra). `pi/limites/instalar-en-pi.sh` (con `sudo`, en la Pi) pone techo de memoria, CPU y procesos a la cola, la auditoría y ntfy mediante drop-ins de systemd; `--quitar` los deshace.
+
 ## Desinstalar (cada pieza)
 
 - Cola: `sudo systemctl disable --now jarvis-queue jarvis-audit.timer && sudo rm /etc/systemd/system/jarvis-*`
