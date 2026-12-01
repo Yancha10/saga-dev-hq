@@ -1,7 +1,7 @@
 # Jarvis · Raspberry Pi 5 (fase P0)
 
-La Pi ejecuta y vigila; nunca piensa. No lleva CLIs de IA ni credenciales de IA, y no puede abrir
-conexiones al Mac. Todo lo que hay aquí sale de la spec (`docs/hq-spec.md`, sección Raspberry Pi 5).
+La Pi ejecuta y vigila; nunca piensa. No lleva CLIs de IA ni credenciales de IA. Desde el
+2026-12-02 el Mac y la Pi se hablan en los dos sentidos (decisión de Dani). Todo lo que hay aquí sale de la spec (`docs/hq-spec.md`, sección Raspberry Pi 5).
 
 ## Lo que necesitas
 
@@ -70,6 +70,20 @@ ni ejecuta nada.
 | Termius | iPhone | Host nuevo «Jarvis Pi»: IP de Tailscale de la Pi, usuario `dani`, la llave biométrica de siempre |
 | Siri | iPhone | Atajo «Jarvis apunta»: Ejecutar script por SSH en la Pi con la llave del atajo; el script es el texto dictado |
 | Recoger | Mac | `jarvis cola recoger` (ya lo hace el servicio cada 5 min) atiende primero los pedidos y avisa por ntfy |
+
+## 4e. Servicios de casa
+
+`sudo bash pi/casa/instalar-casa.sh` (con `pi/vigia.py` al lado). Se puede repetir.
+
+| Servicio | Qué hace | Dónde |
+| --- | --- | --- |
+| Pi-hole | Bloquea anuncios y rastreo a toda la casa | Panel `https://<pi>:8445/admin`. Router: DNS = IP de la Pi en casa. Tailscale → DNS: nameserver = IP de Tailscale de la Pi |
+| Nodo de salida | Navegar como desde Oslo estando fuera | Aprobar en Tailscale → Machines → jarvis-pi → Edit route settings. En el iPhone: Tailscale → Exit node → jarvis-pi |
+| Vigía | Internet caído/vuelto, webs caídas/vueltas, certificado < 14 días (cada 5 min) | `jarvis-vigia.timer`, webs en `/srv/hq/etc/vigia.toml` |
+| Velocidad | Test diario a las 05:10; aviso si baja de la mitad de lo normal | `jarvis-velocidad.timer` |
+| FreshRSS | Lector de noticias, actualiza cada 30 min | `https://<pi>:8444` |
+
+Los avisos salen por ntfy con el tema de `/srv/hq/etc/ntfy.json` (si no existía, `jarvis-casa`).
 
 ## 5. Comprobar (criterios de P0)
 
