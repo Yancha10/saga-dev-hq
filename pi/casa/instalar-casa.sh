@@ -42,7 +42,7 @@ else
   port = "8081o,[::]:8081o"
 EOF
   echo "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts" > /etc/pihole/adlists.list
-  for i in 1 2 3 4 5; do getent hosts raw.githubusercontent.com >/dev/null && break; sleep 3; done
+  for _ in 1 2 3 4 5; do getent hosts raw.githubusercontent.com >/dev/null && break; sleep 3; done
   getent hosts raw.githubusercontent.com >/dev/null || { echo "DNS de la Pi:"; cat /etc/resolv.conf; dig +short raw.githubusercontent.com @1.1.1.1; }
   if curl -fsSL --retry 3 --retry-delay 3 https://install.pi-hole.net -o /tmp/pihole-install.sh && \
      PIHOLE_SKIP_OS_CHECK=true bash /tmp/pihole-install.sh --unattended; then
