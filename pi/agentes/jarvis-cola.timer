@@ -1,0 +1,10 @@
+[Unit]
+Description=Jarvis · mirar pedidos cada 5 minutos (si el Mac está apagado)
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

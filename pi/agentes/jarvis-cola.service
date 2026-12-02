@@ -1,0 +1,8 @@
+[Unit]
+Description=Jarvis · la Pi atiende los pedidos si el Mac está apagado
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/jarvis-cola-pi
+TimeoutStartSec=10min

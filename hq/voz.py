@@ -104,7 +104,10 @@ def launch(text: str, repo: str, hq_home: Path, python: str = sys.executable, nu
     log_dir.mkdir(parents=True, exist_ok=True)
     log = log_dir / f"{datetime.now():%Y%m%d-%H%M%S}.log"
     env = dict(os.environ)
-    env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" + env.get("PATH", "")
+    env["PATH"] = (f"{Path.home() / '.local/bin'}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:"
+                   + env.get("PATH", ""))
+    pkg_root = str(Path(__file__).resolve().parent.parent)  # para que `-m hq` funcione fuera del repo
+    env["PYTHONPATH"] = pkg_root + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     env["HQ_PROG"] = "jarvis"
     with open(log, "w") as out:
         args = ["--nuevo", nuevo] if nuevo else ["--repo", repo]
