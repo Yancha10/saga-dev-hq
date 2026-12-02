@@ -9,6 +9,8 @@ import json, sys
 peers = json.load(sys.stdin).get("Peer", {}).values()
 sys.exit(0 if any("tag:mac" in (p.get("Tags") or []) and p.get("Online") for p in peers) else 1)'
 }
+# Issues de GitHub con la etiqueta «jarvis» (las crea tu dot de ChatGPT) → pedidos. Siempre, con o sin Mac.
+jarvis issues || echo "Aviso: no he podido mirar las issues de GitHub"
 if [ "${1:-}" != "--aunque-este-el-mac" ] && mac_en_linea; then
   echo "Mac en línea: le dejo los pedidos a él."
   exit 0

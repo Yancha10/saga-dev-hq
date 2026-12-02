@@ -123,3 +123,12 @@ La Pi no abre conexión al Mac: es el Mac quien pide una foto del estado y la gu
 3. La misma copia guarda también la configuración del Mac (`~/.saga-hq`, sin la contraseña, los logs ni las copias) con la etiqueta `mac`.
    Programada a diario con launchd (`com.saga.jarvis-copia-pi`). Conserva 7 diarias, 4 semanales y 6 mensuales.
 4. Restaurar: `restic dump latest pi-estado.tar | tar -xf - -C carpeta/`. La `queue.db` restaurada pasa `pragma integrity_check`.
+
+## Pedidos desde el dot de ChatGPT (issues de GitHub)
+
+El dot no llega a la cola de la Pi (está cerrada dentro de Tailscale), pero sí puede crear issues con la app de GitHub de ChatGPT.
+- Pídeselo al dot: «crea una issue en Yancha10/KOVA con la etiqueta jarvis: que el historial se filtre por ejercicio».
+- Cada 5 minutos, `jarvis-cola-pi` ejecuta `jarvis issues`, que convierte las issues abiertas con `jarvis` en pedidos de la cola y les añade un comentario y la etiqueta `jarvis-recogido`.
+- Solo valen las issues creadas por tu cuenta, cada una se apunta una sola vez y lo que parece una orden de terminal se ignora.
+- Repos: los de `~/.saga-hq/pi.json`. Para crear las etiquetas en todos ellos: `jarvis issues --etiquetas`.
+- Ojo: en un repo público, cualquiera puede leer las issues. Para algo privado, usa un repo privado.
