@@ -1,6 +1,8 @@
 """jarvis doctor --pi: comprobaciones de la Pi (solo lectura).
 
-Busca lo prohibido (CLIs de IA, auth.json, claves de API, tokens de GitHub con escritura) y comprueba
+Desde el 2026-12-02 (decisión de Dani) la Pi puede llevar Claude Code, Codex y Gemini CLI con las
+sesiones de sus suscripciones, solo en el usuario dani (~/.claude, ~/.codex, ~/.gemini). Los servicios
+(/srv/hq, /etc/hq, root) siguen sin credenciales de IA. Busca claves de API y tokens ahí y comprueba
 lo que la spec exige: NTP, cgroup de memoria (P1), temperatura, servicios y permisos de /srv/hq.
 """
 from __future__ import annotations
@@ -12,10 +14,10 @@ import shutil
 import subprocess
 from pathlib import Path
 
-FORBIDDEN_BINS = ("codex", "claude", "gemini")
+AI_BINS = ("codex", "claude", "gemini")
 SECRET = re.compile(r"(sk-[A-Za-z0-9_\-]{20,}|sk-ant-[A-Za-z0-9_\-]{20,}|AIza[0-9A-Za-z_\-]{30,}|"
                     r"gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})")
-SCAN_DIRS = ("/srv/hq", "/home", "/root", "/etc/hq")
+SCAN_DIRS = ("/srv/hq", "/root", "/etc/hq")
 SKIP_SUFFIX = (".db", ".db-wal", ".db-shm", ".png", ".jpg", ".zip", ".gz")
 
 
@@ -55,8 +57,8 @@ def temp_c() -> float | None:
 
 def run() -> list[dict]:
     out = []
-    bins = [b for b in FORBIDDEN_BINS if shutil.which(b)]
-    out.append(_check("CLIs de IA", "fail" if bins else "ok", ", ".join(bins) or "ninguna instalada"))
+    bins = [b for b in AI_BINS if shutil.which(b) or Path(f"/home/dani/.local/bin/{b}").exists()]
+    out.append(_check("CLIs de IA (usuario dani)", "ok", ", ".join(bins) or "ninguna instalada"))
     hits = forbidden_files()
     out.append(_check("credenciales", "fail" if hits else "ok", f"{len(hits)} archivos sospechosos" if hits else "ninguna"))
     ntp = subprocess.run(["timedatectl", "show", "-p", "NTPSynchronized", "--value"], capture_output=True, text=True)
