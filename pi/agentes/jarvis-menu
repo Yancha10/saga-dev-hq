@@ -1,0 +1,63 @@
+#!/bin/bash
+# Jarvis · menú de la Pi: elige proyecto e IA sin escribir comandos.
+# Se abre solo al entrar por SSH (Termius o Mac). Para volver a él: escribe  j
+P="$HOME/proyectos"
+export PATH="$HOME/.local/bin:$PATH"
+export GEMINI_FORCE_FILE_STORAGE=true
+
+linea() { printf '%.0s─' $(seq 1 40); echo; }
+
+estado() {
+  clear; echo "Jarvis · estado de la Pi"; linea
+  echo "Temperatura: $(vcgencmd measure_temp 2>/dev/null | cut -d= -f2)"
+  echo "Memoria libre: $(free -m | awk '/Mem/ {print $7}') MB"
+  echo "Disco libre: $(df -h / | awk 'NR==2 {print $4}')"
+  for s in jarvis-queue ntfy pihole-FTL apache2; do printf '%-14s %s\n' "$s" "$(systemctl is-active $s)"; done
+  linea; echo "Sesiones abiertas:"; tmux list-windows -F '  #{window_index}: #{window_name}' 2>/dev/null
+  echo; read -rp "Enter para volver" _
+}
+
+nueva_ia() {
+  mapfile -t PROY < <(find "$P" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
+  clear; echo "¿En qué proyecto?"; linea
+  for i in "${!PROY[@]}"; do echo "  $((i+1)). ${PROY[$i]}"; done
+  echo "  n. Clonar uno de GitHub"; echo "  0. Volver"; linea
+  read -rp "> " r
+  [ "$r" = 0 ] && return
+  if [ "$r" = n ]; then
+    gh repo list Yancha10 --limit 30 --json name -q '.[].name' | nl -w3 -s'. '
+    read -rp "Nombre del repo: " repo; [ -n "$repo" ] && gh repo clone "Yancha10/$repo" "$P/$repo"
+    return
+  fi
+  pr="${PROY[$((r-1))]}"; [ -z "$pr" ] && return
+  clear; echo "Proyecto: $pr"; linea
+  echo "  1. Claude"; echo "  2. Codex"; echo "  3. Antigravity (Gemini)"; echo "  4. Terminal normal"; echo "  0. Volver"; linea
+  read -rp "> " ia
+  case $ia in 1) cmd=claude; n=claude ;; 2) cmd=codex; n=codex ;; 3) cmd=agy; n=agy ;; 4) cmd="bash"; n="term" ;; *) return ;; esac
+  if [ -n "$TMUX" ]; then
+    tmux new-window -n "$pr-$n" -c "$P/$pr" "$cmd; exec bash"
+  else
+    (cd "$P/$pr" && $cmd)
+  fi
+}
+
+while true; do
+  clear
+  echo "  ╭───────────────────────────╮"
+  echo "  │        Jarvis · Pi        │"
+  echo "  ╰───────────────────────────╯"
+  echo "  1. Abrir una IA en un proyecto"
+  echo "  2. Ver / cambiar de sesión"
+  echo "  3. Estado de la Pi"
+  echo "  4. Terminal normal"
+  echo "  0. Salir (todo sigue funcionando)"
+  echo
+  read -rp "> " op
+  case $op in
+    1) nueva_ia ;;
+    2) [ -n "$TMUX" ] && tmux choose-tree -w || tmux attach -t jarvis ;;
+    3) estado ;;
+    4) clear; echo "Escribe  j  para volver al menú."; exec bash ;;
+    0) [ -n "$TMUX" ] && tmux detach || exit 0 ;;
+  esac
+done
