@@ -32,6 +32,8 @@ if [ ! -x $H/.local/bin/claude ]; then
 fi
 [ -x $H/.local/bin/claude ] && bien "claude $(sudo -u $U -H $H/.local/bin/claude --version 2>/dev/null | head -1)" || mal "claude"
 grep -q '.local/bin' $H/.bashrc || echo 'export PATH="$HOME/.local/bin:$PATH"' >> $H/.bashrc
+# Sin llavero en la Pi: Gemini guarda la sesión en archivo (si no, la pierde al reiniciarse)
+grep -q GEMINI_FORCE_FILE_STORAGE $H/.bashrc || echo 'export GEMINI_FORCE_FILE_STORAGE=true' >> $H/.bashrc
 
 echo "=== Carpeta de proyectos y tmux"
 sudo -u $U mkdir -p $H/proyectos
