@@ -336,6 +336,10 @@ def cmd_cola(a) -> int:
             print(c.flush() or "Bandeja de salida vacía.")
         else:
             atendidos = _atender_pedidos(c)
+            if a.solo_pedidos:  # la Pi: las tareas firmadas (planes del Mac) esperan al Mac
+                if not atendidos:
+                    print("No hay pedidos.")
+                return 0
             got = c.take()
             if not got:
                 if not atendidos:
@@ -492,6 +496,8 @@ def main(argv: list[str] | None = None) -> int:
     cq.add_argument("action", choices=["encolar", "enviar", "recoger"])
     cq.add_argument("plan", nargs="?")
     cq.add_argument("--profile", default="eco", choices=["eco", "auto", "turbo", "premium"])
+    cq.add_argument("--solo-pedidos", action="store_true",
+                    help="recoger: atiende solo los pedidos del iPhone (la Pi cuando el Mac está apagado)")
     cq.set_defaults(fn=cmd_cola)
 
     pp = sub.add_parser("pi", help="preparar la Raspberry Pi: llave SSH y token de la cola")

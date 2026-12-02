@@ -47,9 +47,10 @@ class Client:
         self.outbox = hq_home / "outbox"
 
     def _token(self) -> str:
-        p = self.home / "pi-token-mac"
+        device = self.conf.get("device", "mac")  # la Pi usa su propio token, «pi»
+        p = self.home / f"pi-token-{device}"
         if not p.exists():
-            raise ColaError("falta el token: jarvis pi token")
+            raise ColaError(f"falta el token: jarvis pi token {device}")
         return p.read_text().strip()
 
     def _call(self, action: str, body: dict) -> dict:

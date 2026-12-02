@@ -1,0 +1,17 @@
+#!/bin/bash
+# Jarvis · la Pi atiende los pedidos del iPhone cuando el Mac está apagado (timer de usuario, cada 5 min).
+# Si el Mac está en línea en Tailscale no hace nada: el Mac los recoge como siempre.
+# Las tareas firmadas con Touch ID (planes hechos en el Mac) siempre esperan al Mac.
+export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
+mac_en_linea() {
+  tailscale status --json 2>/dev/null | python3 -c '
+import json, sys
+peers = json.load(sys.stdin).get("Peer", {}).values()
+sys.exit(0 if any("tag:mac" in (p.get("Tags") or []) and p.get("Online") for p in peers) else 1)'
+}
+if [ "${1:-}" != "--aunque-este-el-mac" ] && mac_en_linea; then
+  echo "Mac en línea: le dejo los pedidos a él."
+  exit 0
+fi
+jarvis quota refresh >/dev/null 2>&1 || echo "Aviso: no he podido leer la cuota de Codex"
+exec jarvis cola recoger --solo-pedidos

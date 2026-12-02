@@ -29,6 +29,12 @@ from .plan import check_file
 from .route import route
 from .skills import build_index
 
+
+def donde_aprobar(platform: str | None = None) -> str:
+    """Dónde aprueba Dani: en el Mac el host «Jarvis» de Termius; en la Pi, el host de la Pi."""
+    import sys
+    return "Termius → Pi" if (platform or sys.platform).startswith("linux") else "Termius → Jarvis"
+
 EXIT_OK, EXIT_ABORT, EXIT_CHECKS, EXIT_APPROVAL, EXIT_REVIEW = 0, 11, 30, 31, 33
 
 CODEX_PROMPT = """Trabajas dentro de Saga Dev HQ en una rama aislada. Implementa SOLO esta subtarea.
@@ -153,7 +159,7 @@ class Runner:
         req = store.request(slug(self.plan["goal"]), h, summary[:200])
         state_file.write_text(json.dumps({"id": req["id"]}))
         self.event("approval_requested", id=req["id"], summary=summary)
-        self.notify("Jarvis necesita tu aprobación", f"{self.plan['goal']}\n{summary}\nTermius → Jarvis → aprobar",
+        self.notify("Jarvis necesita tu aprobación", f"{self.plan['goal']}\n{summary}\n{donde_aprobar()} → aprobar",
                     priority="high", tags=["key"])
         return req["id"]
 
@@ -163,7 +169,7 @@ class Runner:
         store = Store(self.home / "state/approvals")
         h = self.plan["plan_hash"]
         self.say(f"Jarvis: necesito tu aprobación ({'; '.join(self.route['approvals'])}).\n"
-                 f"Desde el iPhone (Termius → Jarvis): aprobar {pid}. Te espero {self.wait_minutes:g} min.")
+                 f"Desde el iPhone ({donde_aprobar()}): aprobar {pid}. Te espero {self.wait_minutes:g} min.")
         deadline = time.monotonic() + self.wait_minutes * 60
         while time.monotonic() < deadline:
             st = store.status(pid, h)
@@ -357,7 +363,7 @@ class Runner:
             pid = self.wait_for(pid)
         if pid:
             self.say(f"Necesito tu aprobación antes de empezar: {'; '.join(self.route['approvals'])}\n"
-                     f"Desde el iPhone (Termius → Jarvis): aprobar {pid}\n"
+                     f"Desde el iPhone ({donde_aprobar()}): aprobar {pid}\n"
                      f"Después vuelve a lanzar: jarvis run {self.plan_path.name}")
             return EXIT_APPROVAL
         from . import slots
