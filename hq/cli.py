@@ -358,6 +358,31 @@ def cmd_cola(a) -> int:
     return 0
 
 
+def cmd_issues(a) -> int:
+    """Issues de GitHub con la etiqueta jarvis (las crea el dot de ChatGPT) → pedidos en la cola de la Pi."""
+    from . import issues
+    from pi.pedir import _call, looks_like_shell
+    conf = hq_home() / "pi.json"
+    repos = json.loads(conf.read_text()).get("repos", {}) if conf.exists() else {}
+    if not repos:
+        print("No hay repos en ~/.saga-hq/pi.json", file=sys.stderr)
+        return 2
+    try:
+        owner = issues.gh("user")["login"]
+        if a.etiquetas:
+            for r in repos:
+                issues.asegurar_etiquetas(r)
+                print(f"{r}: etiquetas {issues.ETIQUETA} y {issues.RECOGIDO} listas")
+            return 0
+        hechas = issues.recoger(repos, owner, lambda t: _call("pedido", {"text": t})["id"],
+                                hq_home() / "state/issues-vistas.json", es_shell=looks_like_shell)
+    except (RuntimeError, OSError, KeyError, TypeError) as e:
+        print(f"Issues: {e}", file=sys.stderr)
+        return 14
+    print("\n".join(hechas) or "No hay issues nuevas para Jarvis.")
+    return 0
+
+
 def cmd_gemini(a) -> int:
     from . import gemini
     question = " ".join(a.pregunta).strip()
@@ -499,6 +524,10 @@ def main(argv: list[str] | None = None) -> int:
     cq.add_argument("--solo-pedidos", action="store_true",
                     help="recoger: atiende solo los pedidos del iPhone (la Pi cuando el Mac está apagado)")
     cq.set_defaults(fn=cmd_cola)
+
+    iq = sub.add_parser("issues", help="apunta como pedidos las issues de GitHub con la etiqueta jarvis (dot)")
+    iq.add_argument("--etiquetas", action="store_true", help="crea las etiquetas jarvis y jarvis-recogido")
+    iq.set_defaults(fn=cmd_issues)
 
     pp = sub.add_parser("pi", help="preparar la Raspberry Pi: llave SSH y token de la cola")
     pp.add_argument("action", choices=["ssh-key", "token"])
